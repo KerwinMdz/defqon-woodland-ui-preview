@@ -1,30 +1,36 @@
 /**
- * @file Index.css
- * @description Global and responsive styling for the Woodland Conservation Site, including dark mode and navigation responsiveness.
- * This file uses Tailwind CSS for utilities and extends global styles for custom elements.
- *
- * Author: Raish Raj Joshi,
- *         Mohammad Zaid Khan - Fixed dark mode.
+ * @file index.css
+ * @description Global and responsive styling for the Woodland Conservation Site,
+ * styled in the "Rooted" woodland theme with full light/dark and accessibility support.
  */
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Global Styles */
+/* Global Styles ([ID 308], [ID 309]: Calibri 300) */
 * {
   padding: 0;
   margin: 0;
   box-sizing: border-box;
-  font-family: "Calibri", sans-serif; /* Global font family */
+  font-family: "Calibri", sans-serif;
   font-weight: 300;
-  @apply transition-colors duration-200; /* Smooth color transitions */
 }
 
 :root {
-  --mainColor-dark: #1c1f26; /* Dark background */
-  --navbarColor-dark: #2f3542; /* Dark navbar background */
-  --textColor-dark: #f0e68c; /* Dark mode text color (pale yellow) */
+  --mainColor-dark: #0d0f0e;
+  --navbarColor-dark: #151816;
+  --textColor-dark: #f4f6f4;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #f4f6f4;
+  color: #111312;
+  line-height: 1.5;
 }
 
 /* Dark Mode Overrides */
@@ -33,82 +39,51 @@
   color: var(--textColor-dark);
 }
 
-.dark header {
-  background-color: var(--navbarColor-dark); /* Dark mode navbar */
-}
-
-/* Dark mode text fixes - Mohammad*/
-.dark h1,
-.dark h2,
-.dark h3,
-.dark h4,
-.dark h5,
-.dark h6,
-.dark p,
-.dark label,
-.dark span,
-.dark div {
-  color: var(--textColor-dark);
-}
-
 .dark input,
 .dark textarea,
 .dark select {
   background-color: var(--navbarColor-dark);
   color: var(--textColor-dark);
-  border: 1px solid var(--textColor-dark);
 }
 
-/* Navigation Links */
-nav a {
-  margin: 0 0.5rem; /* SCRUM-22: was 1rem, made the header wider than the screen at 1025-1067 px */
-  text-decoration: none;
-  font-size: 1.25rem;
-  transition: color 0.2s ease;
+/* Map labels */
+/* Woodland Chronicle — soft content transition */
+@keyframes chronicleIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.chronicle-in {
+  animation: chronicleIn 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chronicle-in {
+    animation: none;
+  }
 }
 
-nav a.active {
-  padding: 8px 16px;
-  border-radius: 5px;
-}
-
-/* Dark Mode Navigation Links */
-.dark nav a {
-  color: var(--textColor-dark); /* Dark mode text color */
-}
-
-.dark nav a:hover {
-  color: var(--secondaryColor-dark); /* Dark mode hover effect */
-}
-
-.dark nav a.active {
-  background-color: var(--secondaryColor-dark);
-  color: white;
-}
-
-/* Mobile and Tablet Responsive Navigation */
-@media only screen and (max-width: 1024px) {
-  /* SCRUM-22: old fixed/off-screen "header nav" rules removed; the header is now laid out in navi.jsx */
-  .map-label {
+/* Map labels */
+.map-label {
   background: white;
   border: 1px solid #888;
   padding: 2px 4px;
   border-radius: 3px;
   font-size: 12px;
 }
-.sightings-label { border-color: #2f7ed8; }
-.locations-label { border-color: #2ecc71; }
-
-  body {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    line-height: 1.5;
-  }
+.sightings-label {
+  border-color: #2f7ed8;
 }
-/*Accessibility Tab*/
-/* Text Size Options */
-tml.text-small {
+.locations-label {
+  border-color: #2ecc71;
+}
+
+/* Accessibility Tab — Text Size Options */
+html.text-small {
   font-size: 0.875rem; /* ~14px */
 }
 html.text-medium {
@@ -118,153 +93,43 @@ html.text-large {
   font-size: 1.25rem; /* ~20px */
 }
 html.text-massive {
-  font-size: 1.50rem; /* ~24px */
+  font-size: 1.5rem; /* ~24px */
 }
 
-/* Default Mode: Use Tailwind's default white/black colors */
+/* Contrast Modes */
 html.contrast-default,
-html.contrast-default body { 
-  @apply bg-white text-black; 
+html.contrast-default body {
+  background-color: #f4f6f4;
+  color: #111312;
 }
 
-/* Dark Mode: Ensure full page coverage by targeting body */
 html.contrast-dark,
 html.contrast-dark body {
-  /* Use the custom variables defined earlier */
-  background-color: var(--mainColor-dark); 
-  color: var(--textColor-dark); 
+  background-color: var(--mainColor-dark);
+  color: var(--textColor-dark);
 }
 
-html.contrast-greyscale { 
-  /* Use the explicit values, or apply Tailwind classes if they match */
+html.contrast-greyscale {
   filter: grayscale(100%);
 }
-/* Inverted Mode: This is highly optimized already, no change needed */
-html.contrast-inverted { 
-  filter: invert(100%); 
+
+html.contrast-inverted {
+  filter: invert(100%);
 }
+
 /* Line Spacing Options */
 html.linespace-default body {
-  line-height: 1.5; /* current default */
+  line-height: 1.5;
 }
 
 html.linespace-2 body {
   line-height: 2;
 }
 
-html.linespace-3 body{
+html.linespace-3 body {
   line-height: 3;
 }
 
-html.linespace-4 body{
+html.linespace-4 body {
   line-height: 4;
-}
-
-/* Talking Tree characters (SCRUM-56): slow, gentle motion; all off for reduced motion */
-.tree-character-crown,
-.tree-character-mouth,
-.tree-character-eye {
-  transform-box: fill-box;
-}
-.tree-character-crown { transform-origin: 50% 100%; }
-.tree-character-mouth { transform-origin: 50% 0%; }
-.tree-character-eye { transform-origin: 50% 50%; animation: tree-character-blink 5s ease-in-out infinite; }
-.tree-character-speaking .tree-character-crown { animation: tree-character-sway 4s ease-in-out infinite; }
-.tree-character-speaking .tree-character-mouth { animation: tree-character-talk 1.6s ease-in-out infinite; }
-
-@keyframes tree-character-sway {
-  0%, 100% { transform: rotate(-2.5deg); }
-  50% { transform: rotate(2.5deg); }
-}
-@keyframes tree-character-talk {
-  0%, 100% { transform: scaleY(1); }
-  50% { transform: scaleY(1.9); }
-}
-@keyframes tree-character-blink {
-  0%, 92%, 100% { transform: scaleY(1); }
-  96% { transform: scaleY(0.1); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tree-character-crown,
-  .tree-character-mouth,
-  .tree-character-eye,
-  .tree-character-speaking .tree-character-crown,
-  .tree-character-speaking .tree-character-mouth {
-    animation: none;
-  }
-}
-
-/* SCRUM-78: the chickadee in the knot-hole slides up gently; reduced motion just shows it */
-.tree-egg-bird {
-  transform-box: fill-box;
-  animation: tree-egg-peek 0.4s ease-out both;
-}
-@keyframes tree-egg-peek {
-  from { transform: translateY(8px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tree-egg-bird { animation: none; }
-}
-
-/* SCRUM-68: respect the visitor's reduced-motion setting site-wide (WCAG 2.2.2) */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
-/* SCRUM-69: one clearly visible focus outline for every control (WCAG 2.4.7).
-   Blue, 3:1 or more against the light and dark backgrounds. */
-:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 3px solid #2563eb;
-  outline-offset: 2px;
-}
-.dark :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline-color: #93c5fd;
-}
-
-/* SCRUM-73: "the forest is listening" waiting shapes. Slow pulse, about 2 s per cycle. */
-@keyframes forest-waiting-pulse {
-  0%, 60%, 100% { opacity: 0.35; transform: scale(0.85); }
-  30% { opacity: 1; transform: scale(1); }
-}
-.forest-waiting-leaf {
-  animation: forest-waiting-pulse 2s ease-in-out infinite;
-}
-.forest-waiting-leaf-2 { animation-delay: 0.3s; }
-.forest-waiting-leaf-3 { animation-delay: 0.6s; }
-@media (prefers-reduced-motion: reduce) {
-  .forest-waiting-leaf,
-  .forest-waiting-leaf-2,
-  .forest-waiting-leaf-3 {
-    animation: none !important;
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* SCRUM-76: three small leaves drift down once (about 2 s). Off for reduced motion. */
-@keyframes milestone-leaf-drift {
-  0% { opacity: 0; transform: translateY(-12px) rotate(-10deg); }
-  20% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(40px) rotate(25deg); }
-}
-.milestone-leaf {
-  animation: milestone-leaf-drift 2s ease-in 1 both;
-}
-.milestone-leaf-2 { animation-delay: 0.25s; }
-.milestone-leaf-3 { animation-delay: 0.5s; }
-@media (prefers-reduced-motion: reduce) {
-  .milestone-leaf,
-  .milestone-leaf-2,
-  .milestone-leaf-3 {
-    display: none !important;
-  }
 }

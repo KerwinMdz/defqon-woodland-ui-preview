@@ -1,390 +1,280 @@
 /**@author Dejuan
  * @file Ecosystem.jsx
  * @description Component displaying ecosystem information through images, text,
- * and text-to-speech. Includes interactive flip-cards for flora and fauna with
- * accessibility-focused narration.
+ * and text-to-speech, recreated in the "Rooted" woodland theme and localized
+ * via LanguageContext.
+ *
+ * Jira: SCRUM-8 | SRS: [ID 101], [ID 201], [ID 410]
  */
 
-
 import { useState } from "react";
-import { useText } from "../i18n/useText";
 import { IoPaw } from "react-icons/io5";
 import { PiPlantFill } from "react-icons/pi";
-import { TbMushroomFilled } from "react-icons/tb";
-import { TbTrees } from "react-icons/tb";
+import { TbMushroomFilled, TbTrees } from "react-icons/tb";
 import { FaVolumeUp, FaPause } from "react-icons/fa";
+import { usePageText } from "../context/LanguageContext";
+
 import deer from "../assets/deer.jpg";
 import fern from "../assets/fern.png";
 import lake from "../assets/lake.jpg";
 import heron from "../assets/heron.jpg";
 import coyote from "../assets/coyote.jpg";
 
-/**
- * Ecosystem Component
- * @returns {JSX.Element} Component rendering the ecosystem information.
- */
 const Ecosystem = () => {
-  const t = useText();
-  // Displayed text for the Selected Language; the same strings go to the read-aloud button.
-  const ecosystemText = {
-    intro: t("ecosystem.intro"),
-    heron: t("ecosystem.heron"),
-    deer: t("ecosystem.deer"),
-    coyote: t("ecosystem.coyote"),
-    floraText: t("ecosystem.floraText"),
-    faunaText: t("ecosystem.faunaText"),
-    fungiText: t("ecosystem.fungiText"),
-  };
-  const keyFeatureBirchSpeech = `${t("ecosystem.keyFeatures.birch.title")} ${t("ecosystem.keyFeatures.birch.text")}`;
-  /**
-   * State to track the currently spoken text.
-   * @type {[string, Function]}
-   */
+  const { pageText, commonText, speechLang } = usePageText("ecosystem");
   const [speakingText, setSpeakingText] = useState("");
 
-  /**
-   * Handles text-to-speech functionality.
-   * Toggles speech synthesis for the provided text.
-   *
-   * @author Raish Raj Joshi
-   *
-   * @param {string} text - Text to be spoken.
-   */
-
-
   const handleSpeakText = (text) => {
+    if (!window.speechSynthesis || !text) return;
     if (speakingText === text) {
-      // Pause if the same text is being spoken
       window.speechSynthesis.pause();
-      window.speechSynthesis.cancel(); // Stop any ongoing speech immediately
-      setSpeakingText(""); // Reset the speaking text
+      window.speechSynthesis.cancel();
+      setSpeakingText("");
     } else {
-      // Stop current speech and start new text
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = "en-CA";
-
+      utterance.lang = speechLang || "en-CA";
       utterance.onend = () => {
-        setSpeakingText(""); // Reset after speaking
+        setSpeakingText("");
       };
-
       window.speechSynthesis.speak(utterance);
-      setSpeakingText(text); // Update speaking text
+      setSpeakingText(text);
     }
   };
 
+  const features = pageText.features || [];
+  const pillars = pageText.pillars || [];
+  const pillarIcons = {
+    flora: <PiPlantFill className="text-emerald-700 dark:text-emerald-400 text-4xl" />,
+    fauna: <IoPaw className="text-amber-600 dark:text-amber-400 text-4xl" />,
+    fungi: <TbMushroomFilled className="text-stone-500 dark:text-stone-300 text-4xl" />,
+  };
+
+  const speciesCards = [
+    {
+      id: "heron",
+      img: heron,
+      title: pageText.heronTitle || "Great Blue Heron",
+      text: pageText.heronText,
+    },
+    {
+      id: "deer",
+      img: deer,
+      title: pageText.deerTitle || "White-Tailed Deer",
+      text: pageText.deerText,
+    },
+    {
+      id: "coyote",
+      img: coyote,
+      title: pageText.coyoteTitle || "Eastern Coyote",
+      text: pageText.coyoteText,
+    },
+  ];
+
   return (
-    <div className="min-h-screen">
-      {/* Ecosystem Section */}
-      <main className="container mx-auto px-4 py-8">
-        <section className="mb-12 sm:pl-20">
-          {/* Ecosystem Heading and TTS Button*/}
-          <div className="flex items-center mb-4 pt-20">
-            <TbTrees className="text-green-700 dark:text-green-300 text-8xl mr-3" />
-            <h2 className="text-7xl font-semibold text-blue-500 pl-2 pr-2">
-              {t("ecosystem.heading")}
-            </h2>
-            <button
-              onClick={() =>
-                handleSpeakText(
-                  ecosystemText.intro
-                )
-              }
-              className="mr-4 p-2 bg-transparent text-blue-500 hover:text-blue-700 rounded-full shadow-lg hover:bg-light-primary transition-all duration-300"
-              aria-label={t("ecosystem.readAloud")}
-            >
-              {speakingText ===
-              ecosystemText.intro ? (
-                <FaPause className="text-xl" />
-              ) : (
-                <FaVolumeUp className="text-xl" />
-              )}
-            </button>
-          </div>
-          <div className="grid sm:grid-cols-2 gap-6">
-            {/* Ecosystem Decscriptive Text and Lake Image */}
-            <div className="flex flex-col justify-center items-center">
-              <p className="text-1g sm:text-2xl leading-relaxed pt-5 pb-10 w-full sm:w-[650px]">{ecosystemText.intro}</p>
-              <div className="flex gap-4">
-                <div className="flex flex-col gap-4">
-                  <div className="flex relative pt-10 px-auto justify-center items-center">
-                    <img
-                      src={lake}
-                      alt={t("ecosystem.lakeAlt")}
-                      className="sm:pr-0 h-auto rounded shadow-md"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Flipping Images and TTS Buttons */}
-            <div className="flex gap-4 justify-center sm:pl-20">
-              <div className="flex flex-col gap-4">
-                <div className="relative w-64 h-64 group [transform-style:preserve-3d] perspective">
-                  <div className="absolute inset-0 transform transition-transform duration-700 [transform-style:preserve-3d] group-hover:[transform:rotateY(180deg)]">
-                    {/* TTS Button */}
-                    <button
-                      onClick={() =>
-                        handleSpeakText(
-                          ecosystemText.heron
-                        )
-                      }
-                      className="mr-4 p-2 bg-transparent text-blue-500 hover:text-blue-700 rounded-full shadow-lg hover:bg-light-primary transition-all duration-300"
-                      aria-label={t("ecosystem.readAloud")}
-                    >
-                      {speakingText ===
-                      ecosystemText.heron ? (
-                        <FaPause className="text-xl" />
-                      ) : (
-                        <FaVolumeUp className="text-xl" />
-                      )}
-                    </button>
-
-                    {/* Heron Image */}
-                    
-                    <div
-                      className="absolute inset-0 rounded-full shadow-md bg-cover bg-center [backface-visibility:hidden]"
-                      style={{ backgroundImage: `url(${heron})` }}
-                    >
-                      {/* <img src={imageURLs?.find((img) => img?.title === 'heron')?.url || ''} /> */}
-
-                    </div>
-
-                    {/* Text on back side of image */}
-                    <div className="absolute inset-0 flex items-center justify-center bg-light-background text-black dark:bg-gray-800 dark:text-dark-text text-center rounded-full [backface-visibility:hidden] [transform:rotateY(180deg)]">
-                      <p className="px-10">{ecosystemText.heron}</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="relative w-64 h-64 group ml-[190px] sm:ml-64 [transform-style:preserve-3d] perspective">
-                  <div className="absolute inset-0 transform transition-transform duration-700 [transform-style:preserve-3d] group-hover:[transform:rotateY(180deg)]">
-                    {/* Deer Image */}
-                    <div
-                      className="absolute inset-0 rounded-full shadow-md bg-cover bg-center [backface-visibility:hidden]"
-                      style={{ backgroundImage: `url(${deer})` }}
-                    ></div>
-
-                    {/* TTS Button */}
-                    <button
-                      onClick={() =>
-                        handleSpeakText(
-                          ecosystemText.deer
-                        )
-                      }
-                      className="mr-4 p-2 bg-transparent text-blue-500 hover:text-blue-700 rounded-full shadow-lg hover:bg-light-primary transition-all duration-300"
-                      aria-label={t("ecosystem.readAloud")}
-                    >
-                      {speakingText ===
-                      ecosystemText.deer ? (
-                        <FaPause className="text-xl" />
-                      ) : (
-                        <FaVolumeUp className="text-xl" />
-                      )}
-                    </button>
-
-                    {/* Text on back side of image */}
-                    <div className="absolute inset-0 flex items-center justify-center bg-light-background text-black dark:bg-gray-800 dark:text-dark-text text-center rounded-full [backface-visibility:hidden] [transform:rotateY(180deg)]">
-                      <p className="px-10">{ecosystemText.deer}</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="relative w-64 h-64 group [transform-style:preserve-3d] perspective">
-                  <div className="absolute inset-0 transform transition-transform duration-700 [transform-style:preserve-3d] group-hover:[transform:rotateY(180deg)]">
-                    {/* Coyote Image */}
-                    <div
-                      className="absolute inset-0 rounded-full shadow-md bg-cover bg-center [backface-visibility:hidden]"
-                      style={{ backgroundImage: `url(${coyote})` }}
-                    ></div>
-                    <button
-                      onClick={() =>
-                        handleSpeakText(
-                          ecosystemText.coyote
-                        )
-                      }
-                      className="mr-4 p-2 bg-transparent text-blue-500 hover:text-blue-700 rounded-full shadow-lg hover:bg-light-primary transition-all duration-300"
-                      aria-label={t("ecosystem.readAloud")}
-                    >
-                      {speakingText ===
-                      ecosystemText.coyote ? (
-                        <FaPause className="text-xl" />
-                      ) : (
-                        <FaVolumeUp className="text-xl" />
-                      )}
-                    </button>
-
-                    {/* Text on back side of image */}
-                    <div className="absolute inset-0 flex items-center justify-center bg-light-background text-black dark:bg-gray-800 dark:text-dark-text text-center rounded-full [backface-visibility:hidden] [transform:rotateY(180deg)]">
-                      <p className="px-10 text-sm">{ecosystemText.coyote}</p>
-                    </div>
-                  </div>
-                  {/* TTS Button */}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      {/* Fern Background Image */}
+    <div
+      className="min-h-screen bg-[#f4f6f4] text-neutral-900 dark:bg-[#0d0f0e] dark:text-neutral-100"
+      data-cy="ecosystem-page"
+    >
+      {/* Misty Hero Header */}
       <section
-        className="relative bg-cover bg-center bg-no-repeat bg-opacity-50 py-8 shadow-md"
+        className="relative w-full bg-cover bg-center -mt-20 pt-28 pb-16 px-6"
         style={{ backgroundImage: `url(${fern})` }}
       >
-        {/* Overlay for better text readability */}
-        <div className="absolute inset-0 bg-gray-600 bg-opacity-60"></div>
-        <div className="relative z-10 p-8">
-          {/* Key Features Intro and TTS Button */}
-          <div className="flex items-start">
-            <p className="light-disc leading-relaxed text-xl text-white pl-20 pb-10">
-              {t("ecosystem.keyFeatures.intro")}
-            </p>
-            {/* TTS Button */}
+        <div
+          className="absolute inset-0 pointer-events-none hidden dark:block"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(244,246,244,0.92) 0%, rgba(244,246,244,0.75) 55%, rgba(10,12,11,1) 100%)",
+          }}
+        />
+        <div
+          className="absolute inset-0 pointer-events-none dark:hidden"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(244,246,244,0.92) 0%, rgba(244,246,244,0.75) 55%, rgba(238,241,238,1) 100%)",
+          }}
+        />
+        <div className="relative z-10 mx-auto max-w-5xl text-center">
+          <p className="text-[11px] uppercase tracking-[0.22em] text-neutral-700 mb-2">
+            {pageText.badge || "BIODIVERSITÉ & HABITATS"}
+          </p>
+          <div className="inline-flex items-center justify-center gap-3">
+            <TbTrees className="text-emerald-900 text-4xl sm:text-5xl" />
+            <h1 className="text-4xl sm:text-6xl font-normal tracking-tight text-neutral-950">
+              {pageText.title || "Ecosystem"}
+            </h1>
             <button
-              onClick={() =>
-                handleSpeakText(
-                  keyFeatureBirchSpeech
-                )
-              }
-              className="ml-4 p-2 bg-transparent text-blue-500 rounded-full shadow-lg hover:bg-light-primary transition-all duration-300"
-              aria-label={t("ecosystem.readAloud")}
+              type="button"
+              onClick={() => handleSpeakText(pageText.intro)}
+              className="p-2.5 rounded-full bg-black/10 hover:bg-black/20 text-neutral-900 transition"
+              aria-label={commonText.tts?.readOutLoud || "Read out loud"}
             >
-              {speakingText ===
-              keyFeatureBirchSpeech ? (
-                <FaPause className="text-xl" />
+              {speakingText === pageText.intro ? (
+                <FaPause className="text-base" />
               ) : (
-                <FaVolumeUp className="text-xl" />
+                <FaVolumeUp className="text-base" />
               )}
             </button>
-            <br></br>
           </div>
-          {/* Key Features Dotted List */}
-          <ul className="list-disc list-inside text-lg text-white sm:px-40">
-            <li className="pb-5">
-              <b className="text-xl">{t("ecosystem.keyFeatures.birch.title")}</b>{" "}
-              {t("ecosystem.keyFeatures.birch.text")}
-            </li>
-            <li>
-              <b className="text-xl">{t("ecosystem.keyFeatures.wetlands.title")}</b>{" "}
-              {t("ecosystem.keyFeatures.wetlands.text")}
-            </li>
-            <li className="pt-5">
-              <b className="text-xl">{t("ecosystem.keyFeatures.artifacts.title")}</b>{" "}
-              {t("ecosystem.keyFeatures.artifacts.text")}
-            </li>
-          </ul>
+          <p className="mt-4 text-sm sm:text-lg text-neutral-800 max-w-3xl mx-auto leading-relaxed">
+            {pageText.intro}
+          </p>
         </div>
       </section>
 
-      {/* Padding between list section and Flora/Fauna/Fungi section */}
-      <div className="py-8"></div>
-
-      {/* Flora, Fauna, and Fungi Section */}
-      <div className="container mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 w-full">
-          <div className="bg-light-background text-light-text dark:bg-gray-800 dark:text-dark-text p-4 rounded-lg shadow-lg hover:scale-105 transition-all duration-300">
-            {/* Flora Section */}
-            <div className="pt-6 pb-6">
-              <div className="flex flex-col items-center mb-4">
-                <PiPlantFill className="text-green-700 text-6xl mb-2" />
-                <div className="flex items-center">
-                  {/* Flora Heading */}
-                  <h3 className="text-3xl font-semibold pl-10 pr-2 text-blue-500">
-                    {t("ecosystem.floraHeading")}
-                  </h3>
-                  {/* TTS Button */}
-                  <button
-                    onClick={() =>
-                      handleSpeakText(
-                        ecosystemText.floraText
-                      )
-                    }
-                    className="mr-4 p-2 bg-transparent text-blue-500 hover:text-blue-700 rounded-full shadow-lg hover:bg-light-primary transition-all duration-300"
-                    aria-label={t("ecosystem.readAloud")}
+      {/* Dark Rooted Section: Lake Showcase + Interactive Species Cards */}
+      <section className="bg-[#eef1ee] text-neutral-950 dark:bg-[#0a0c0b] dark:text-white py-16 sm:py-20 px-6">
+        <div className="mx-auto max-w-6xl space-y-14">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-6">
+              <img
+                src={lake}
+                alt="Lake"
+                className="w-full h-72 sm:h-96 object-cover rounded-2xl border border-black/10 dark:border-white/10 shadow-xl"
+              />
+            </div>
+            <div className="lg:col-span-6 space-y-5">
+              <p className="text-[11px] uppercase tracking-[0.2em] text-neutral-600 dark:text-neutral-400">
+                {pageText.badge || "BIODIVERSITY & HABITATS"}
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-normal leading-snug text-neutral-950 dark:text-white">
+                {pageText.keyFeaturesHeading || "Key features of our ecosystem:"}
+              </h2>
+              <ul className="space-y-4 text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed">
+                {features.map((feat, idx) => (
+                  <li
+                    key={idx}
+                    className="p-4 rounded-xl bg-white dark:bg-[#151816] border border-black/10 dark:border-white/10"
                   >
-                    {speakingText ===
-                    ecosystemText.floraText ? (
-                      <FaPause className="text-xl" />
-                    ) : (
-                      <FaVolumeUp className="text-xl" />
-                    )}
-                  </button>
-                </div>
-              </div>
-              {/* Flora Descriptive Text */}
-              <p className="text-lg leading-relaxed text-center mx-20">{ecosystemText.floraText}</p>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <strong className="text-neutral-950 dark:text-white font-medium">
+                          {feat.label}
+                        </strong>{" "}
+                        <span>{feat.text}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleSpeakText(`${feat.label} ${feat.text}`)
+                        }
+                        className="p-2 rounded-full bg-black/[0.04] hover:bg-black/10 text-neutral-700 dark:bg-white/5 dark:hover:bg-white/15 dark:text-neutral-300 shrink-0"
+                        aria-label={
+                          commonText.tts?.readOutLoud || "Read out loud"
+                        }
+                      >
+                        {speakingText === `${feat.label} ${feat.text}` ? (
+                          <FaPause className="text-xs" />
+                        ) : (
+                          <FaVolumeUp className="text-xs" />
+                        )}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
 
-          <div className="bg-light-background text-light-text dark:bg-gray-800 dark:text-dark-text p-4 rounded-lg shadow-lg hover:scale-105 transition-all duration-300">
-            {/* Fauna Section */}
-            <div className="pt-6 pb-6">
-              <div className="flex flex-col items-center mb-4">
-                <IoPaw className="text-orange-700 text-6xl mb-2" />
-                <div className="flex items-center">
-                  {/* Fauna Heading */}
-                  <h3 className="text-3xl font-semibold pl-10 pr-2 text-blue-500">
-                    {t("ecosystem.faunaHeading")}
-                  </h3>
-                  {/* TTS Button */}
-                  <button
-                    onClick={() =>
-                      handleSpeakText(
-                        ecosystemText.faunaText
-                      )
-                    }
-                    className="mr-4 p-2 bg-transparent text-blue-500 hover:text-blue-700 rounded-full shadow-lg hover:bg-light-primary transition-all duration-300"
-                    aria-label={t("ecosystem.readAloud")}
-                  >
-                    {speakingText ===
-                    ecosystemText.faunaText ? (
-                      <FaPause className="text-xl" />
-                    ) : (
-                      <FaVolumeUp className="text-xl" />
-                    )}
-                  </button>
-                </div>
-              </div>
-              {/* Fauna Descriptive Text */}
-              <p className="text-lg leading-relaxed text-center mx-20">{ecosystemText.faunaText}</p>
-            </div>
-          </div>
+          {/* 3 Flip / Interactive Wildlife Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
+            {speciesCards.map((sp) => (
+              <div
+                key={sp.id}
+                className="group relative h-80 rounded-2xl overflow-hidden border border-black/15 dark:border-white/15 shadow-lg flex flex-col justify-between p-5"
+              >
+                <img
+                  src={sp.img}
+                  alt={sp.title}
+                  className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/10" />
 
-          <div className="bg-light-background text-light-text dark:bg-gray-800 dark:text-dark-text p-4 rounded-lg shadow-lg hover:scale-105 transition-all duration-300">
-            {/* Fungi Section */}
-            <div className="pt-6 pb-6">
-              <div className="flex flex-col items-center mb-4">
-                <TbMushroomFilled className="text-purple-700 text-6xl mb-2" />
-                <div className="flex items-center">
-                  {/* Fungi Heading */}
-                  <h3 className="text-3xl font-semibold pl-10 pr-2 text-blue-500">
-                    {t("ecosystem.fungiHeading")}
-                  </h3>
-                  {/* TTS Button */}
+                <div className="relative z-10 flex justify-end">
                   <button
-                    onClick={() =>
-                      handleSpeakText(
-                        ecosystemText.fungiText
-                      )
-                    }
-                    className="mr-4 p-2 bg-transparent text-blue-500 hover:text-blue-700 rounded-full shadow-lg hover:bg-light-primary transition-all duration-300"
-                    aria-label={t("ecosystem.readAloud")}
+                    type="button"
+                    onClick={() => handleSpeakText(sp.text)}
+                    className="p-2.5 rounded-full bg-white/90 text-black hover:bg-white shadow transition"
+                    aria-label={commonText.tts?.readOutLoud || "Read out loud"}
                   >
-                    {speakingText ===
-                    ecosystemText.fungiText ? (
-                      <FaPause className="text-xl" />
+                    {speakingText === sp.text ? (
+                      <FaPause className="text-xs" />
                     ) : (
-                      <FaVolumeUp className="text-xl" />
+                      <FaVolumeUp className="text-xs" />
                     )}
                   </button>
                 </div>
+
+                <div className="relative z-10">
+                  <h3 className="text-xl font-medium text-white mb-1.5">
+                    {sp.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed">
+                    {sp.text}
+                  </p>
+                </div>
               </div>
-              {/* Fauna Descriptive Text */}
-              <p className="text-lg leading-relaxed text-center mx-20">{ecosystemText.fungiText}</p>
-            </div>
+            ))}
           </div>
         </div>
-      </div>
+      </section>
+
+      {/* Flora, Fauna, and Fungi Section (Rooted Cards) */}
+      <section className="py-16 px-6 mx-auto max-w-6xl">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {pillars.map((pillar, idx) => (
+            <div
+              key={pillar.id || idx}
+              className="bg-white text-neutral-950 dark:bg-[#151816] dark:text-white p-8 rounded-2xl border border-black/10 dark:border-white/10 shadow-md flex flex-col justify-between min-h-[240px]"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  {pillarIcons[pillar.id] || (
+                    <PiPlantFill className="text-emerald-700 dark:text-emerald-400 text-4xl" />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleSpeakText(pillar.text)}
+                    className="p-2 rounded-full bg-black/5 hover:bg-black/10 text-neutral-950 dark:bg-white/10 dark:hover:bg-white/20 dark:text-white transition"
+                    aria-label={commonText.tts?.readOutLoud || "Read out loud"}
+                  >
+                    {speakingText === pillar.text ? (
+                      <FaPause className="text-xs" />
+                    ) : (
+                      <FaVolumeUp className="text-xs" />
+                    )}
+                  </button>
+                </div>
+                <h3 className="text-2xl font-normal text-neutral-950 dark:text-white mb-3">
+                  {pillar.title}
+                </h3>
+                <p className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed">
+                  {pillar.text}
+                </p>
+              </div>
+
+              <div className="mt-6 flex items-center gap-1.5" aria-hidden="true">
+                <span
+                  className={`w-1.5 h-1.5 ${
+                    idx === 0 ? "bg-neutral-900 dark:bg-white" : "bg-black/20 dark:bg-white/30"
+                  }`}
+                />
+                <span
+                  className={`w-1.5 h-1.5 ${
+                    idx === 1 ? "bg-neutral-900 dark:bg-white" : "bg-black/20 dark:bg-white/30"
+                  }`}
+                />
+                <span
+                  className={`w-1.5 h-1.5 ${
+                    idx === 2 ? "bg-neutral-900 dark:bg-white" : "bg-black/20 dark:bg-white/30"
+                  }`}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 };

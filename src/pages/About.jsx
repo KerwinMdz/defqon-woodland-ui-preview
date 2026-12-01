@@ -1,82 +1,31 @@
 /**
  * About Page Component
- * 
- * Description:
- * This component renders the About page for the St. Margaret’s Bay Woodland Conservation website.
- * Features include:
- *  - Grade-7 reading level text for accessibility
- *  - Theme-aware Calibri styling (light/dark mode)
- *  - Text-to-Speech (TTS) with spacebar play/pause support
- *  - Image description audio buttons
- *  - Responsive layout for desktop and mobile
- *  - Requirements IDs 401–410 fully implemented
  *
- * Author: Patrick Gosse (A00463761)
+ * Description:
+ * Renders the About page for the St. Margaret’s Bay Woodland Conservation website
+ * styled in the "Rooted" woodland theme and localized via LanguageContext.
+ *
+ * Author: Patrick Gosse (A00463761) | Multilingual & Theme: DEFCON
  * Course: CSCI 3428 – Software Engineering
+ * Jira: SCRUM-8 | SRS: [ID 101], [ID 201], [ID 401]–[ID 410]
  */
 
-
 import { useEffect, useRef, useState } from "react";
-import { useText } from "../i18n/useText";
-import ImageAudioButton from "../Components/ImageAudioButton"; // SCRUM-9: Image Audio Button
+import { usePageText } from "../context/LanguageContext";
+import heroBg from "../assets/Light BG Image.jpg";
 
-// Text for these lists lives in the translation files under about.*; only ids, images and audio stay here.
-const SECTIONS = [
-  {
-    id: "about",
-    imgSrc: "fern-leaves.jpg"
-  },
-  {
-    id: "mission",
-    imgSrc: "ferns.jpg"
-  },
-  {
-    id: "vision",
-    imgSrc: "red-maple.jpg"
-  }
-];
-
-// General nature info for species spotlight (ids for about.species.<id>.*)
-const SPECIES_IDS = ["redMaple", "chickadee", "deer", "fern"];
-
-// ids for about.timeline.<id>.*
-const TIMELINE_IDS = ["early2000s", "tens", "today"];
-
-// ids for about.faq.<id>.*
-const FAQ_IDS = ["help", "purpose", "readAloud", "phone"];
-
-const btnBase =
-  "relative overflow-hidden inline-flex items-center gap-2 rounded-lg px-3 py-2 font-semibold border transition-colors " +
-  "bg-neutral-200 text-neutral-900 border-neutral-500 hover:bg-neutral-300 hover:border-neutral-700 " +
-  "dark:bg-neutral-700 dark:text-white dark:border-neutral-300 dark:hover:bg-neutral-600 dark:hover:border-white";
+const pillBtn =
+  "relative overflow-hidden inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs sm:text-sm font-medium border transition-colors " +
+  "bg-white text-neutral-900 border-black/15 hover:bg-neutral-100 " +
+  "dark:bg-[#171a18] dark:text-white dark:border-white/20 dark:hover:bg-white/10 " +
+  "focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500";
 
 export default function About() {
-  const t = useText();
-
-  // Build the translated lists for the Selected Language
-  const sections = SECTIONS.map((sec) => ({
-    ...sec,
-    title: t(`about.sections.${sec.id}.title`),
-    text: t(`about.sections.${sec.id}.text`),
-    imgAlt: t(`about.sections.${sec.id}.imgAlt`),
-    caption: t(`about.sections.${sec.id}.caption`),
-  }));
-  const species = SPECIES_IDS.map((id) => ({
-    id,
-    name: t(`about.species.${id}.name`),
-    type: t(`about.species.${id}.type`),
-    note: t(`about.species.${id}.note`),
-  }));
-  const timeline = TIMELINE_IDS.map((id) => ({
-    id,
-    year: t(`about.timeline.${id}.year`),
-    text: t(`about.timeline.${id}.text`),
-  }));
-  const faqItems = FAQ_IDS.map((id) => ({
-    id,
-    question: t(`about.faq.${id}.question`),
-    answer: t(`about.faq.${id}.answer`),
-  }));
+  const { pageText, speechLang } = usePageText("about");
+  const sections = pageText.sections || [];
+  const species = pageText.species || [];
+  const timeline = pageText.timeline || [];
+  const faqs = pageText.faqs || [];
 
   const [activeId, setActiveId] = useState(null);
   const speechRef = useRef({ utter: null, speakingFor: null });
@@ -88,9 +37,7 @@ export default function About() {
 
   const [progress, setProgress] = useState(0);
   const [visibleSection, setVisibleSection] = useState(null);
-
   const [faqOpenIndex, setFaqOpenIndex] = useState(null);
-
   const [ambientOn, setAmbientOn] = useState(false);
   const ambientRef = useRef(null);
 
@@ -104,7 +51,6 @@ export default function About() {
   const scrollTop = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
 
-    // leaf animation
     const leaf = document.createElement("div");
     leaf.innerHTML = "🍃";
     leaf.style.position = "fixed";
@@ -125,7 +71,6 @@ export default function About() {
     setTimeout(() => leaf.remove(), 1300);
   };
 
-  // Ambient sound toggle (OFF by default)
   const toggleAmbient = () => {
     try {
       if (!ambientRef.current) {
@@ -135,9 +80,7 @@ export default function About() {
         ambientRef.current = audio;
       }
       if (!ambientOn) {
-        ambientRef.current.play().catch(() => {
-          // ignore playback errors (e.g., user gesture restrictions)
-        });
+        ambientRef.current.play().catch(() => {});
         setAmbientOn(true);
       } else {
         ambientRef.current.pause();
@@ -148,7 +91,6 @@ export default function About() {
     }
   };
 
-  // Button ripple effect
   const addRipple = (event) => {
     const target = event.currentTarget;
     if (!target) return;
@@ -193,7 +135,7 @@ export default function About() {
         document.documentElement.scrollHeight -
         document.documentElement.clientHeight;
       const scrolled = window.scrollY;
-      const pct = Math.min(100, Math.max(0, (scrolled / total) * 100));
+      const pct = total > 0 ? Math.min(100, Math.max(0, (scrolled / total) * 100)) : 0;
       setProgress(pct);
     };
     window.addEventListener("scroll", handleScroll);
@@ -202,6 +144,7 @@ export default function About() {
 
   // Active section highlight
   useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -211,21 +154,21 @@ export default function About() {
       { threshold: 0.5 }
     );
 
-    SECTIONS.forEach((s) => {
+    sections.forEach((s) => {
       const el = document.getElementById(s.id);
       if (el) observer.observe(el);
     });
 
     return () => observer.disconnect();
-  }, []);
+  }, [sections]);
 
   // Spacebar TTS control
   useEffect(() => {
     const onKey = (e) => {
       if (e.code !== "Space") return;
-      e.preventDefault();
       const synth = window.speechSynthesis;
       if (!synth || !speechRef.current.utter) return;
+      e.preventDefault();
 
       if (synth.speaking && !synth.paused) synth.pause();
       else if (synth.paused) synth.resume();
@@ -249,7 +192,7 @@ export default function About() {
     synth.cancel();
 
     const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = "en-CA";
+    utter.lang = speechLang || "en-CA";
     utter.rate = 1.0;
     utter.onend = () => {
       speechRef.current.utter = null;
@@ -266,6 +209,7 @@ export default function About() {
 
   const handleRead = (sectionId, text) => {
     const synth = window.speechSynthesis;
+    if (!synth) return;
     if (speechRef.current.speakingFor === sectionId) {
       if (synth.speaking && !synth.paused) synth.pause();
       else if (synth.paused) synth.resume();
@@ -275,267 +219,365 @@ export default function About() {
     speak(sectionId, text);
   };
 
+  const playImageAudio = async (sec) => {
+    if (sec.audioDescSrc) {
+      const audio = new Audio(sec.audioDescSrc);
+      audio.play().catch(() => speak(`${sec.id}-image`, sec.ttsFallback));
+      return;
+    }
+    speak(`${sec.id}-image`, sec.ttsFallback);
+  };
+
   const toggleFaq = (index) => {
     setFaqOpenIndex((prev) => (prev === index ? null : index));
   };
 
   return (
-    <main
+    <div
+      data-cy="about-page"
       className={
         (dyslexic ? "font-[OpenDyslexic] " : "font-[Calibri] ") +
-        "min-h-screen px-4 py-6 sm:px-6 lg:px-8 " +
+        "min-h-screen " +
         (highContrast
           ? "bg-white text-black dark:bg-black dark:text-yellow-50 "
-          : "bg-transparent text-black dark:text-yellow-100 ") +
-        "dark:[text-shadow:0_0_6px_#2f4f2f50]"
+          : "bg-[#f4f6f4] text-neutral-900 dark:bg-[#0d0f0e] dark:text-neutral-100 ")
       }
     >
       {/* Reading Progress Bar */}
       <div
-        className="fixed top-0 left-0 h-[4px] bg-green-600 dark:bg-green-400 z-50 transition-all"
+        className="fixed top-0 left-0 h-[3px] bg-emerald-700 dark:bg-emerald-400 z-50 transition-all"
         style={{ width: progress + "%" }}
       />
 
-      {/* HEADER */}
-      <header className="border-b border-neutral-300 dark:border-neutral-700 mb-6 pb-3 text-center">
-        <h1 className="text-2xl sm:text-3xl font-bold">
-          {t("about.title")}
-        </h1>
-      </header>
+      {/* Misty Forest Header Banner (Rooted theme) */}
+      <section
+        className="relative w-full bg-cover bg-center -mt-20 pt-28 pb-16 px-6 text-center"
+        style={{ backgroundImage: `url(${heroBg})` }}
+      >
+        <div
+          className="absolute inset-0 pointer-events-none hidden dark:block"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(244,246,244,0.92) 0%, rgba(244,246,244,0.75) 55%, rgba(10,12,11,1) 100%)",
+          }}
+        />
+        <div
+          className="absolute inset-0 pointer-events-none dark:hidden"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(244,246,244,0.92) 0%, rgba(244,246,244,0.75) 55%, rgba(238,241,238,1) 100%)",
+          }}
+        />
+        <div className="relative z-10 mx-auto max-w-4xl">
+          <p className="text-[11px] uppercase tracking-[0.22em] text-neutral-700 mb-2">
+            ABOUT US • OUR MISSION
+          </p>
+          <h1 className="text-3xl sm:text-5xl font-normal tracking-tight text-neutral-950">
+            {pageText.pageTitle ||
+              "About St. Margaret’s Bay Woodland Conservation"}
+          </h1>
+          <p className="mt-4 text-sm sm:text-base text-neutral-800 max-w-2xl mx-auto leading-relaxed">
+            {pageText.heroLead}
+          </p>
+        </div>
+      </section>
 
-      {/* NAVIGATION + TOGGLES */}
-      <div className="flex justify-center gap-3 mb-4 flex-wrap">
-        <button
-          onClick={handleButtonClick(() => smoothScroll("about"))}
-          className={btnBase}
-        >
-          {t("about.nav.about")}
-        </button>
-        <button
-          onClick={handleButtonClick(() => smoothScroll("mission"))}
-          className={btnBase}
-        >
-          {t("about.nav.mission")}
-        </button>
-        <button
-          onClick={handleButtonClick(() => smoothScroll("vision"))}
-          className={btnBase}
-        >
-          {t("about.nav.vision")}
-        </button>
-        <button
-          onClick={handleButtonClick(increaseText)}
-          className={btnBase}
-        >
-          A+
-        </button>
-        <button
-          onClick={handleButtonClick(decreaseText)}
-          className={btnBase}
-        >
-          A–
-        </button>
-        <button
-          onClick={handleButtonClick(() => setDyslexic((d) => !d))}
-          className={btnBase}
-          title={t("about.tools.dyslexiaTitle")}
-        >
-          {t("about.tools.dyslexia")}
-        </button>
-        <button
-          onClick={handleButtonClick(() => setHighContrast((c) => !c))}
-          className={btnBase}
-          title={t("about.tools.contrastTitle")}
-        >
-          {t("about.tools.contrast")}
-        </button>
-        <button
-          onClick={handleButtonClick(() => setRelaxedLines((r) => !r))}
-          className={btnBase}
-          title={t("about.tools.spacingTitle")}
-        >
-          {t("about.tools.spacing")}
-        </button>
-        <button
-          onClick={handleButtonClick(() => {
-            if (navigator.share) {
-              navigator.share({ url: window.location.href }).catch(() => {});
-            }
-          })}
-          className={btnBase}
-        >
-          {t("about.tools.share")}
-        </button>
-        <button
-          onClick={handleButtonClick(toggleAmbient)}
-          className={btnBase}
-        >
-          {ambientOn ? t("about.tools.soundStop") : t("about.tools.soundPlay")}
-        </button>
-      </div>
-
-      {/* MAIN CONTENT */}
-      <section className="mx-auto max-w-5xl space-y-8">
-        {sections.map((sec, index) => (
-          <div key={sec.id}>
-            <article
-              id={sec.id}
-              className={
-                "grid grid-cols-1 md:grid-cols-[200px,1fr] gap-4 p-4 rounded-xl " +
-                "border border-neutral-300 dark:border-neutral-700 transition-shadow " +
-                "hover:shadow-md hover:border-green-700/60 dark:hover:border-green-400/70 " +
-                (visibleSection === sec.id
-                  ? "shadow-[0_0_12px_rgba(0,128,0,0.25)]"
-                  : "")
-              }
+      {/* Dark Editorial Toolbar + Sections (matching Rooted dark section) */}
+      <section className="bg-[#eef1ee] text-neutral-950 dark:bg-[#0a0c0b] dark:text-white py-12 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-5xl">
+          {/* NAVIGATION + ACCESSIBILITY TOGGLES */}
+          <div className="flex justify-center gap-2.5 mb-10 flex-wrap">
+            <button
+              type="button"
+              onClick={handleButtonClick(() => smoothScroll("about"))}
+              className={pillBtn}
             >
-              {/* IMAGE */}
-              <div className="flex flex-col items-start gap-2">
-                <img
-                  src={sec.imgSrc}
-                  alt={sec.imgAlt}
-                  loading="lazy"
-                  className="w-full md:w-[200px] h-[150px] object-cover rounded-lg border border-neutral-300 dark:border-neutral-600"
-                />
-                <p className="text-xs italic opacity-80">{sec.caption}</p>
-                <ImageAudioButton
-                  imageId={sec.id}
-                />
-              </div>
+              {pageText.navAbout || "About"}
+            </button>
+            <button
+              type="button"
+              onClick={handleButtonClick(() => smoothScroll("mission"))}
+              className={pillBtn}
+            >
+              {pageText.navMission || "Mission"}
+            </button>
+            <button
+              type="button"
+              onClick={handleButtonClick(() => smoothScroll("vision"))}
+              className={pillBtn}
+            >
+              {pageText.navVision || "Vision"}
+            </button>
+            <button
+              type="button"
+              onClick={handleButtonClick(increaseText)}
+              className={pillBtn}
+            >
+              A+
+            </button>
+            <button
+              type="button"
+              onClick={handleButtonClick(decreaseText)}
+              className={pillBtn}
+            >
+              A–
+            </button>
+            <button
+              type="button"
+              onClick={handleButtonClick(() => setDyslexic((d) => !d))}
+              className={pillBtn}
+              title="Toggle Dyslexia-Friendly Font"
+            >
+              {pageText.dyslexiaFont || "Dyslexia Font"}
+            </button>
+            <button
+              type="button"
+              onClick={handleButtonClick(() => setHighContrast((c) => !c))}
+              className={pillBtn}
+              title="Toggle High Contrast"
+            >
+              {pageText.highContrast || "High Contrast"}
+            </button>
+            <button
+              type="button"
+              onClick={handleButtonClick(() => setRelaxedLines((r) => !r))}
+              className={pillBtn}
+              title="Toggle Line Spacing"
+            >
+              {pageText.lineSpacing || "Line Spacing"}
+            </button>
+            <button
+              type="button"
+              onClick={handleButtonClick(() => {
+                if (navigator.share) {
+                  navigator.share({ url: window.location.href }).catch(() => {});
+                }
+              })}
+              className={pillBtn}
+            >
+              {pageText.share || "Share"}
+            </button>
+            <button
+              type="button"
+              onClick={handleButtonClick(toggleAmbient)}
+              className={pillBtn}
+            >
+              {ambientOn
+                ? pageText.stopForestSound || "Stop Forest Sound"
+                : pageText.playForestSound || "Play Forest Sound"}
+            </button>
+          </div>
 
-              {/* TEXT */}
-              <div className="flex flex-col gap-3">
-                <div className="inline-flex items-center gap-2">
-                  <h2 className="text-xl font-bold">{sec.title}</h2>
-                  <span className="h-[2px] flex-1 bg-green-700/50 dark:bg-green-300/60 rounded-full" />
+          {/* MAIN CONTENT CARDS (Rooted Dark Card Grid) */}
+          <div className="space-y-6">
+            {sections.map((sec, index) => (
+              <article
+                key={sec.id || index}
+                id={sec.id}
+                className={
+                  "grid grid-cols-1 md:grid-cols-[240px,1fr] gap-6 p-6 sm:p-8 rounded-xl " +
+                  "bg-white dark:bg-[#151816] border border-black/10 dark:border-white/10 transition-all " +
+                  (visibleSection === sec.id || activeId === sec.id
+                    ? "border-emerald-700/50 dark:border-emerald-400/50 shadow-lg"
+                    : "hover:border-black/25 dark:hover:border-white/25")
+                }
+              >
+                {/* IMAGE */}
+                <div className="flex flex-col items-start gap-2.5">
+                  <img
+                    src={sec.imgSrc}
+                    alt={sec.imgAlt}
+                    loading="lazy"
+                    className="w-full md:w-[240px] h-[165px] object-cover rounded-lg border border-black/10 dark:border-white/10"
+                  />
+                  <p className="text-xs italic text-neutral-600 dark:text-neutral-400">
+                    {sec.caption}
+                  </p>
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-black/5 hover:bg-black/10 text-neutral-950 dark:bg-white/10 dark:hover:bg-white/20 dark:text-white px-3.5 py-1 text-xs transition"
+                    onClick={handleButtonClick(() => playImageAudio(sec))}
+                  >
+                    {pageText.imageAudio || "🔊 Image Audio"}
+                  </button>
                 </div>
 
-                <p
-                  className={
-                    textSize +
-                    " " +
-                    (relaxedLines ? "leading-relaxed" : "leading-snug")
-                  }
-                >
-                  {sec.text}
-                </p>
-                <button
-                  className={btnBase}
-                  onClick={handleButtonClick(() =>
-                    handleRead(sec.id, sec.text)
-                  )}
-                >
-                  🗣️ {t("about.readAloud")}
-                </button>
-              </div>
-            </article>
+                {/* TEXT */}
+                <div className="flex flex-col justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-3 mb-3">
+                      <h2 className="text-xl sm:text-2xl font-normal text-neutral-950 dark:text-white">
+                        {sec.title}
+                      </h2>
+                      <span className="h-[1px] flex-1 bg-black/15 dark:bg-white/15" />
+                    </div>
 
-            {index < sections.length - 1 && (
-              <div className="w-full h-[1px] bg-neutral-300 dark:bg-neutral-700 my-4 opacity-60" />
-            )}
-          </div>
-        ))}
-      </section>
-
-      {/* IMPACT STATS */}
-      <div className="mt-10 text-center text-sm opacity-90 space-y-1">
-        <h3 className="font-bold text-lg">{t("about.stats.heading")}</h3>
-        <p>{t("about.stats.trees")}</p>
-        <p>{t("about.stats.hectares")}</p>
-        <p>{t("about.stats.species")}</p>
-      </div>
-
-      {/* SPECIES SPOTLIGHT */}
-      <section className="mt-10 mx-auto max-w-5xl">
-        <h3 className="text-xl font-bold mb-3 text-center">{t("about.species.heading")}</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {species.map((sp) => (
-            <div
-              key={sp.id}
-              className="border border-neutral-300 dark:border-neutral-700 rounded-lg p-4 text-sm hover:shadow-md transition-shadow"
-            >
-              <div className="font-semibold">{sp.name}</div>
-              <div className="text-xs opacity-80 mb-1">{sp.type}</div>
-              <div>{sp.note}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* WOODLAND TIMELINE */}
-      <section className="mt-10 mx-auto max-w-5xl">
-        <h3 className="text-xl font-bold mb-3 text-center">{t("about.timeline.heading")}</h3>
-        <div className="space-y-3 text-sm">
-          {timeline.map((item) => (
-            <div
-              key={item.id}
-              className="border-l-4 border-green-700/70 dark:border-green-400/80 pl-3 py-1"
-            >
-              <div className="font-semibold">{item.year}</div>
-              <div>{item.text}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* FAQ ACCORDION */}
-      <section className="mt-10 mx-auto max-w-5xl">
-        <h3 className="text-xl font-bold mb-3 text-center">{t("about.faq.heading")}</h3>
-        <div className="space-y-2">
-          {faqItems.map((faq, index) => {
-            const open = faqOpenIndex === index;
-            return (
-              <div
-                key={faq.id}
-                className="border border-neutral-300 dark:border-neutral-700 rounded-lg"
-              >
-                <button
-                  className={
-                    "w-full text-left px-4 py-2 flex justify-between items-center " +
-                    "bg-neutral-100 dark:bg-neutral-800"
-                  }
-                  onClick={handleButtonClick(() => toggleFaq(index))}
-                >
-                  <span className="font-semibold text-sm sm:text-base">
-                    {faq.question}
-                  </span>
-                  <span className="text-lg">{open ? "−" : "+"}</span>
-                </button>
-                {open && (
-                  <div className="px-4 py-3 text-sm bg-white dark:bg-neutral-900">
-                    {faq.answer}
+                    <p
+                      className={
+                        textSize +
+                        " text-neutral-700 dark:text-neutral-300 " +
+                        (relaxedLines ? "leading-relaxed" : "leading-normal")
+                      }
+                    >
+                      {sec.text}
+                    </p>
                   </div>
-                )}
-              </div>
-            );
-          })}
+
+                  <div className="flex items-center justify-between pt-2">
+                    <div className="flex items-center gap-1.5" aria-hidden="true">
+                      <span
+                        className={`w-1.5 h-1.5 ${
+                          index === 0 ? "bg-neutral-900 dark:bg-white" : "bg-black/20 dark:bg-white/30"
+                        }`}
+                      />
+                      <span
+                        className={`w-1.5 h-1.5 ${
+                          index === 1 ? "bg-neutral-900 dark:bg-white" : "bg-black/20 dark:bg-white/30"
+                        }`}
+                      />
+                      <span
+                        className={`w-1.5 h-1.5 ${
+                          index === 2 ? "bg-neutral-900 dark:bg-white" : "bg-black/20 dark:bg-white/30"
+                        }`}
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-2 rounded-full bg-neutral-950 text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 px-4 py-1.5 text-xs sm:text-sm font-medium transition"
+                      onClick={handleButtonClick(() =>
+                        handleRead(sec.id, sec.text)
+                      )}
+                    >
+                      {pageText.readAloud || "🗣️ Read Aloud"}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* LEARN MORE */}
-      <div className="mt-10 flex justify-center">
-        <a
-          href="/learn-more"
-          className="px-6 py-3 rounded-lg font-bold bg-blue-600 text-white hover:bg-blue-700 shadow"
-        >
-          {t("about.learnMore")}
-        </a>
-      </div>
+      {/* LIGHT SECTIONS: IMPACT STATS, SPECIES SPOTLIGHT, TIMELINE, FAQ */}
+      <div className="mx-auto max-w-5xl px-4 sm:px-6 py-14 space-y-14">
+        {/* IMPACT STATS */}
+        <section className="rounded-3xl bg-gradient-to-b from-neutral-200/80 via-neutral-200/40 to-white dark:from-[#171a18] dark:to-[#121513] p-8 text-center border border-black/5 dark:border-white/10">
+          <h3 className="text-2xl font-normal mb-6">
+            {pageText.impactTitle || "Impact Stats"}
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 divide-y sm:divide-y-0 sm:divide-x divide-black/10 dark:divide-white/10 text-base sm:text-lg font-medium">
+            <p className="pt-3 sm:pt-0">
+              {pageText.impactTrees || "Trees Planted: 4,200+"}
+            </p>
+            <p className="pt-3 sm:pt-0">
+              {pageText.impactHectares || "Hectares Restored: 75+"}
+            </p>
+            <p className="pt-3 sm:pt-0">
+              {pageText.impactSpecies || "Species Monitored: 18"}
+            </p>
+          </div>
+        </section>
 
-      {/* BACK TO TOP */}
-      <div className="mt-6 flex justify-center">
-        <button
-          onClick={handleButtonClick(scrollTop)}
-          className="px-4 py-2 rounded-lg bg-neutral-300 dark:bg-neutral-700 text-black dark:text-white border border-neutral-500 hover:bg-neutral-400 dark:hover:bg-neutral-600"
-        >
-          ↑ {t("about.backToTop")}
-        </button>
-      </div>
+        {/* SPECIES SPOTLIGHT */}
+        <section>
+          <h3 className="text-2xl font-normal mb-5 text-center">
+            {pageText.speciesTitle || "Species Spotlight"}
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {species.map((sp, i) => (
+              <div
+                key={sp.name || i}
+                className="bg-white dark:bg-[#151816] border border-black/10 dark:border-white/10 rounded-xl p-5 text-sm shadow-sm hover:shadow-md transition"
+              >
+                <div className="text-base font-semibold">{sp.name}</div>
+                <div className="text-xs uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mt-0.5 mb-2">
+                  {sp.type}
+                </div>
+                <div className="text-neutral-600 dark:text-neutral-300">
+                  {sp.note}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
 
-      {/* ACCESSIBILITY STRIP */}
-      <div className="mt-6 text-center text-sm opacity-80">
-        {t("about.accessibilityStrip")}
+        {/* WOODLAND TIMELINE */}
+        <section>
+          <h3 className="text-2xl font-normal mb-5 text-center">
+            {pageText.timelineTitle || "Woodland Timeline"}
+          </h3>
+          <div className="space-y-4 text-sm">
+            {timeline.map((item, i) => (
+              <div
+                key={item.year || i}
+                className="bg-white dark:bg-[#151816] border border-black/10 dark:border-white/10 border-l-4 border-l-emerald-700 dark:border-l-emerald-400 rounded-r-xl p-4"
+              >
+                <div className="font-semibold text-base">{item.year}</div>
+                <div className="text-neutral-600 dark:text-neutral-300 mt-1">
+                  {item.text}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* FAQ ACCORDION */}
+        <section>
+          <h3 className="text-2xl font-normal mb-5 text-center">
+            {pageText.faqTitle || "Questions & Answers"}
+          </h3>
+          <div className="space-y-2.5">
+            {faqs.map((faq, index) => {
+              const open = faqOpenIndex === index;
+              return (
+                <div
+                  key={index}
+                  className="border border-black/10 dark:border-white/10 rounded-xl overflow-hidden bg-white dark:bg-[#151816]"
+                >
+                  <button
+                    type="button"
+                    className="w-full text-left px-5 py-3.5 flex justify-between items-center hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition"
+                    onClick={handleButtonClick(() => toggleFaq(index))}
+                  >
+                    <span className="font-medium text-sm sm:text-base">
+                      {faq.question}
+                    </span>
+                    <span className="text-lg">{open ? "−" : "+"}</span>
+                  </button>
+                  {open && (
+                    <div className="px-5 py-3.5 text-sm text-neutral-600 dark:text-neutral-300 border-t border-black/5 dark:border-white/5">
+                      {faq.answer}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* LEARN MORE + BACK TO TOP */}
+        <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+          <a
+            href="/ecosystem"
+            className="px-7 py-2.5 rounded-full text-sm font-medium bg-black dark:bg-white text-white dark:text-black shadow hover:opacity-90 transition"
+          >
+            {pageText.learnMore || "Learn More"}
+          </a>
+          <button
+            type="button"
+            onClick={handleButtonClick(scrollTop)}
+            className="px-6 py-2.5 rounded-full text-sm font-medium bg-white dark:bg-[#171a18] text-neutral-900 dark:text-white border border-black/15 dark:border-white/20 hover:bg-neutral-100 dark:hover:bg-white/10 transition"
+          >
+            {pageText.backToTop || "↑ Back to Top"}
+          </button>
+        </div>
+
+        {/* ACCESSIBILITY STRIP */}
+        <div className="text-center text-xs text-neutral-500 dark:text-neutral-400">
+          {pageText.accessibilityStrip}
+        </div>
       </div>
-    </main>
+    </div>
   );
 }

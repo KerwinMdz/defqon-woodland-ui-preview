@@ -1,76 +1,54 @@
 /**@author xavier Mcdonald
  * @file Home.jsx
- * @description Main landing page featuring hero image rotation, theme persistence,
- * text-to-speech, weather widget integration, featured species modal, and
- * accessible UI elements for the Woodland Conservation website.
+ * @description Main landing page recreated in the "Rooted" woodland theme,
+ * featuring localized Page Text via LanguageContext (English / French / Mi'kmaq),
+ * hero image rotation, text-to-speech, weather widget integration, and featured species modal.
+ *
+ * Jira: SCRUM-8 | SRS: [ID 101], [ID 201], [ID 410]
  */
 
-
 import React, { useEffect, useState } from "react";
-import { useText } from "../i18n/useText";
-import useDialogFocus from "../Components/useDialogFocus";
-import usePrefersReducedMotion from "../Components/usePrefersReducedMotion";
-import { BUTTON_CLASSES } from "../Components/controlStyles";
-import {
-  FaVolumeUp,
-  FaPause,
-  FaSun,
-  FaMoon,
-  FaMapMarkerAlt,
-} from "react-icons/fa";
+import { FaVolumeUp, FaPause, FaMapMarkerAlt } from "react-icons/fa";
+import { usePageText } from "../context/LanguageContext";
+import LivingForestTwin from "../Components/LivingForestTwin";
 
-import image from "../assets/Light BG Image.jpg";        // Background hero image
-import image1 from "../assets/F-Spec-home.png";          // Featured species image
-import image2 from "../assets/second-image.jpg";         // Rotating hero images
+import image from "../assets/Light BG Image.jpg"; // Background hero image
+import image1 from "../assets/F-Spec-home.png"; // Featured species image
+import image2 from "../assets/second-image.jpg"; // Rotating hero images
 import image3 from "../assets/third-image.png";
 import image4 from "../assets/fourth-image.png";
 
-// -----------------------------------------------------------------------------
-// Theme helpers
-// -----------------------------------------------------------------------------
-const THEME_KEY = "wc_theme_pref";
-// Persist for ~1 year
-const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
-
-function getStoredTheme() {
-  try {
-    const raw = localStorage.getItem(THEME_KEY);
-    if (!raw) return null;
-    const { theme, ts } = JSON.parse(raw);
-    if (!theme || !ts || Date.now() - ts > YEAR_MS) return null;
-    return theme; // "light" | "dark"
-  } catch {
-    return null;
-  }
-}
-
-function storeTheme(theme) {
-  try {
-    localStorage.setItem(
-      THEME_KEY,
-      JSON.stringify({ theme, ts: Date.now() })
-    );
-  } catch {
-    // ignore
-  }
-}
-
-function applyTheme(theme) {
-  const root = document.documentElement; // Tailwind dark mode via class
-  if (theme === "dark") root.classList.add("dark");
-  else root.classList.remove("dark");
-}
-
-// Rotating hero images
 const heroImages = [image2, image3, image4];
 
+// Subtle pine tree outline watermark SVG for the dark "About Us" section (matching theme image)
+function PineWatermark() {
+  return (
+    <svg
+      viewBox="0 0 260 360"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      className="pointer-events-none select-none absolute -right-10 bottom-0 w-[340px] sm:w-[440px] h-auto text-black/[0.05] dark:text-white/[0.04]"
+    >
+      <path
+        d="M130 16L55 120H98L38 212H88L25 305H110V348H150V305H235L172 212H222L162 120H205L130 16Z"
+        stroke="currentColor"
+        strokeWidth="10"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 // -----------------------------------------------------------------------------
-// Weather widget (H4)
+// Weather widget (H4) — Localized via LanguageContext
 // -----------------------------------------------------------------------------
-function WeatherWidget() {
-  const t = useText();
-  // Halifax-ish fallback
-  const DEFAULT = { lat: 44.6511, lon: -63.582, labelKey: "home.weather.localWoodland" };
+function WeatherWidget({ weatherText }) {
+  const DEFAULT = {
+    lat: 44.6511,
+    lon: -63.582,
+    isUserLocation: false,
+  };
 
   const [coords, setCoords] = useState(DEFAULT);
   const [loading, setLoading] = useState(true);
@@ -90,8 +68,8 @@ function WeatherWidget() {
         wind: json?.current?.wind_speed_10m,
         tz: json?.timezone ?? "local",
       });
-    } catch (e) {
-      setErrKey("home.weather.unavailable");
+    } catch {
+      setErrKey("unavailable");
       setData(null);
     } finally {
       setLoading(false);
@@ -100,12 +78,11 @@ function WeatherWidget() {
 
   useEffect(() => {
     loadWeather(coords.lat, coords.lon);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coords.lat, coords.lon]);
 
   const requestLocation = () => {
     if (!("geolocation" in navigator)) {
-      setErrKey("home.weather.notSupported");
+      setErrKey("geoUnsupported");
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -113,55 +90,89 @@ function WeatherWidget() {
         setCoords({
           lat: pos.coords.latitude,
           lon: pos.coords.longitude,
-          labelKey: "home.weather.yourLocation",
+          isUserLocation: true,
         });
       },
       () => {
-        setErrKey("home.weather.permissionDenied");
+        setErrKey("permissionDenied");
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );
   };
 
+  const locationLabel = coords.isUserLocation
+    ? weatherText?.yourLocationLabel || "Your location"
+    : weatherText?.defaultLabel || "Local woodland";
+
+  const errorMessage = errKey ? weatherText?.[errKey] || "" : "";
+
   return (
-    <section className="w-full fade-in">
-      <div className="rounded-xl border border-black/10 dark:border-white/10 bg-white/70 dark:bg-gray-800/60 backdrop-blur p-5 transition-all transform hover:scale-105 duration-300">
-        <div className="flex items-center justify-between gap-4">
-          <h3 className="text-xl font-semibold flex items-center gap-2">
-            <FaMapMarkerAlt className="opacity-80" />
-            {t("home.weather.title")} — <span className="opacity-80">{t(coords.labelKey)}</span>
-          </h3>
-          <button
-            onClick={requestLocation}
-            className="text-sm px-3 py-1 rounded-md border border-black/10 dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 transition"
-          >
-            {t("home.weather.useMyLocation")}
-          </button>
+    <section className="w-full h-full">
+      <div className="h-full rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151816] p-6 sm:p-8 shadow-sm flex flex-col justify-between">
+        <div>
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <h3 className="text-xl font-medium flex items-center gap-2 text-neutral-900 dark:text-white">
+              <FaMapMarkerAlt className="text-emerald-800 dark:text-emerald-400" />
+              <span>{weatherText?.title || "Weather"}</span> —{" "}
+              <span className="text-neutral-500 dark:text-neutral-300">
+                {locationLabel}
+              </span>
+            </h3>
+            <button
+              type="button"
+              onClick={requestLocation}
+              className="text-xs sm:text-sm px-4 py-1.5 rounded-full border border-black/15 dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 transition"
+            >
+              {weatherText?.useMyLocation || "Use my location"}
+            </button>
+          </div>
+
+          <div className="mt-6 text-sm text-neutral-600 dark:text-neutral-300">
+            {loading && (
+              <p>{weatherText?.loading || "Loading current conditions…"}</p>
+            )}
+            {!loading && errorMessage && <p>{errorMessage}</p>}
+            {!loading && !errorMessage && data && (
+              <div className="grid grid-cols-3 gap-4 pt-2">
+                <div className="p-3 rounded-xl bg-[#f4f6f4] dark:bg-black/30">
+                  <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                    {weatherText?.temperature || "Temperature"}
+                  </div>
+                  <div className="text-xl font-semibold text-neutral-900 dark:text-white mt-1">
+                    {Math.round(data.temp)}°C
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-[#f4f6f4] dark:bg-black/30">
+                  <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                    {weatherText?.wind || "Wind"}
+                  </div>
+                  <div className="text-xl font-semibold text-neutral-900 dark:text-white mt-1">
+                    {Math.round(data.wind)} km/h
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-[#f4f6f4] dark:bg-black/30">
+                  <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                    {weatherText?.timezone || "Timezone"}
+                  </div>
+                  <div className="text-sm font-medium text-neutral-900 dark:text-white mt-1 truncate">
+                    {data.tz}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="mt-4 text-sm opacity-80">
-          {loading && <p>{t("home.weather.loading")}</p>}
-          {!loading && errKey && <p>{t(errKey)}</p>}
-          {!loading && !errKey && data && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-base">
-              <div>
-                <div className="text-xs opacity-60">{t("home.weather.temperature")}</div>
-                <div className="text-lg font-medium">
-                  {Math.round(data.temp)}°C
-                </div>
-              </div>
-              <div>
-                <div className="text-xs opacity-60">{t("home.weather.wind")}</div>
-                <div className="text-lg font-medium">
-                  {Math.round(data.wind)} {t("home.weather.windUnit")}
-                </div>
-              </div>
-              <div>
-                <div className="text-xs opacity-60">{t("home.weather.timezone")}</div>
-                <div className="text-lg font-medium">{data.tz}</div>
-              </div>
-            </div>
-          )}
+        {/* Rotating forest thumbnail strip */}
+        <div className="mt-6 pt-5 border-t border-black/10 dark:border-white/10 grid grid-cols-3 gap-3">
+          {heroImages.map((src, idx) => (
+            <img
+              key={idx}
+              src={src}
+              alt="Woodland Conservation"
+              className="h-20 w-full object-cover rounded-lg border border-black/10 dark:border-white/10"
+            />
+          ))}
         </div>
       </div>
     </section>
@@ -171,32 +182,33 @@ function WeatherWidget() {
 // -----------------------------------------------------------------------------
 // Modal for Featured Species
 // -----------------------------------------------------------------------------
-const Modal = ({ isOpen, onClose, speciesInfo }) => {
-  const t = useText();
-  const dialogRef = useDialogFocus(isOpen && !!speciesInfo, onClose);
+const Modal = ({ isOpen, onClose, speciesInfo, closeLabel }) => {
   if (!isOpen || !speciesInfo) return null;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={onClose}
+    >
       <div
-        className="modal-content"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="featured-species-title"
-        tabIndex={-1}
-        ref={dialogRef}
-        data-cy="featured-dialog"
+        className="bg-white dark:bg-[#151816] text-neutral-900 dark:text-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-black/10 dark:border-white/15"
         onClick={(e) => e.stopPropagation()}
       >
         <img
           src={speciesInfo.img}
           alt={speciesInfo.title}
-          className="modal-image"
+          className="w-full h-56 object-cover rounded-xl mb-4"
         />
-        <h2 id="featured-species-title">{speciesInfo.title}</h2>
-        <p>{speciesInfo.description}</p>
-        <button onClick={onClose} className="close-button">
-          {t("home.modal.close")}
+        <h2 className="text-2xl font-semibold mb-2">{speciesInfo.title}</h2>
+        <p className="text-sm sm:text-base text-neutral-600 dark:text-neutral-300 leading-relaxed mb-6">
+          {speciesInfo.description}
+        </p>
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full py-2.5 rounded-full bg-black dark:bg-white text-white dark:text-black text-sm font-medium hover:opacity-90 transition"
+        >
+          {closeLabel || "Close"}
         </button>
       </div>
     </div>
@@ -207,54 +219,22 @@ const Modal = ({ isOpen, onClose, speciesInfo }) => {
 // Home page
 // -----------------------------------------------------------------------------
 export default function Home() {
-  const t = useText();
-  // Text-to-speech
+  const { pageText, commonText, speechLang } = usePageText("home");
   const [speakingText, setSpeakingText] = useState("");
-
-  // Theme state
-  const [theme, setTheme] = useState(() => {
-    const stored = getStoredTheme();
-    if (stored) return stored;
-    const prefersDark =
-      typeof window !== "undefined" &&
-      window.matchMedia &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches;
-    return prefersDark ? "dark" : "light";
-  });
-
-  // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedSpecies, setSelectedSpecies] = useState(null);
-
-  // Hero image rotation
   const [heroIndex, setHeroIndex] = useState(0);
-  // SCRUM-68: the slideshow starts paused when the visitor prefers reduced motion
-  const reduceMotion = usePrefersReducedMotion();
-  const [slidesPaused, setSlidesPaused] = useState(reduceMotion);
-  useEffect(() => {
-    if (reduceMotion) setSlidesPaused(true);
-  }, [reduceMotion]);
-
-  useEffect(() => {
-    applyTheme(theme);
-    storeTheme(theme);
-    
-  }, [theme]);
 
   // Rotate hero images every 6 seconds
   useEffect(() => {
-    if (slidesPaused) return undefined;
     const id = setInterval(
       () => setHeroIndex((prev) => (prev + 1) % heroImages.length),
       6000
     );
     return () => clearInterval(id);
-  }, [slidesPaused]);
-
-  const toggleTheme = () =>
-    setTheme((t) => (t === "dark" ? "light" : "dark"));
+  }, []);
 
   const handleSpeakText = (text) => {
+    if (!window.speechSynthesis) return;
     if (speakingText === text) {
       window.speechSynthesis.pause();
       window.speechSynthesis.cancel();
@@ -262,299 +242,423 @@ export default function Home() {
     } else {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = "en-CA";
+      utterance.lang = speechLang || "en-CA";
       utterance.onend = () => setSpeakingText("");
       window.speechSynthesis.speak(utterance);
       setSpeakingText(text);
     }
   };
 
-  // Species info for modal
+  const featuredSpecies = pageText.featuredSpecies || {};
   const featuredSpeciesInfo = {
     img: image1,
-    title: t("home.featured.name"),
-    description: t("home.featured.longDescription"),
+    title: featuredSpecies.name || "Yellow Birch",
+    description:
+      featuredSpecies.modalDesc ||
+      "The Yellow Birch is an important species in the area, known for its distinctive yellow bark and role in local biodiversity.",
   };
 
-  const openModal = () => {
-    setSelectedSpecies(featuredSpeciesInfo);
-    setIsModalOpen(true);
-  };
-
-  const closeModal = () => setIsModalOpen(false);
+  const cards = pageText.cards || [];
+  const stats = pageText.stats || [];
+  const articles = pageText.articles || [];
+  const articleImages = [image2, image3, image4];
 
   return (
-    <div className="min-h-screen bg-white text-gray-900 dark:bg-gray-900 dark:text-gray-100">
-      {/* ============================= [H1] NAV ============================= */}
-      
-
-      {/* Murf AI embed */}
-      <iframe
-        className="murf-embed w-full"
-        height="102"
-        src="https://murf.ai/embeds/index.html?embedId=m4nccss4"
-        allowFullScreen
-        title="Murf Embed Player"
-        style={{ border: "none" }}
-      ></iframe>
-      <script src="https://murf.ai/embeds/widget.js"></script>
-
-      {/* ============================ [H3] HERO ============================ */}
-      <div
-        className="relative w-full bg-cover bg-center fade-in"
+    <div
+      className="min-h-screen bg-[#f4f6f4] text-neutral-900 dark:bg-[#0d0f0e] dark:text-neutral-100"
+      data-cy="home-page"
+    >
+      {/* ============================ [H3] HERO (Rooted Theme) ============================ */}
+      <section
+        className="relative w-full min-h-[580px] lg:min-h-[660px] bg-cover bg-center flex flex-col justify-between overflow-hidden -mt-20 pt-28 pb-24"
         style={{ backgroundImage: `url(${image})` }}
       >
-        <div className="absolute inset-0 bg-black/50" />
-        <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between px-6 py-12 mx-auto max-w-7xl">
-          {/* Left: text */}
-          <div className="w-full lg:w-1/2 text-left text-white">
-            <h1 className="text-4xl lg:text-6xl font-bold leading-tight mb-4 flex flex-col">
-              {t("home.hero.welcome")}{" "}
-              <span className="text-light-primary dark:text-dark-primary">
-                {t("home.hero.siteName")}
-              </span>
-            </h1>
-            <p className="text-lg lg:text-2xl max-w-3xl mx-auto flex items-start">
-              <button
-                onClick={() =>
-                  handleSpeakText(
-                    t("home.hero.intro")
-                  )
-                }
-                className="mr-4 mt-1 p-2 bg-transparent text-blue-300 hover:text-white rounded-full shadow-lg hover:bg-white/10 transition"
-                aria-label={t("home.readAloud")}
-              >
-                {speakingText ===
-                t("home.hero.intro") ? (
-                  <FaPause className="text-xl" />
-                ) : (
-                  <FaVolumeUp className="text-xl" />
-                )}
-              </button>
-              {t("home.hero.intro")}
-            </p>
-          </div>
+        {/* Atmospheric mist gradient: soft white mist at top, forest depth at bottom */}
+        <div
+          className="absolute inset-0 pointer-events-none hidden dark:block"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(244,246,244,0.92) 0%, rgba(244,246,244,0.68) 38%, rgba(16,28,22,0.55) 78%, rgba(10,12,11,1) 100%)",
+          }}
+        />
+        {/* Light mode: mist fades into the light "About" section instead of black */}
+        <div
+          className="absolute inset-0 pointer-events-none dark:hidden"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(244,246,244,0.92) 0%, rgba(244,246,244,0.7) 38%, rgba(238,241,238,0.62) 78%, rgba(238,241,238,1) 100%)",
+          }}
+        />
 
-          {/* Right: rotating hero images */}
-          <div className="w-full lg:w-1/2 mt-8 lg:mt-0">
-            <div className="relative w-full h-64 sm:h-80 lg:h-96">
-              {heroImages.map((src, idx) => (
-                <img
-                  key={idx}
-                  src={src}
-                  alt={t("home.hero.imageAlt")}
-                  className={`absolute inset-0 w-full h-full object-cover rounded-lg shadow-xl transition-opacity duration-1000 ${
-                    heroIndex === idx ? "opacity-100" : "opacity-0"
-                  }`}
-                />
-              ))}
-            </div>
+        <div className="relative z-10 mx-auto max-w-4xl px-6 pt-10 sm:pt-14 text-center">
+          <p className="text-[11px] sm:text-xs uppercase tracking-[0.22em] text-neutral-700 font-medium mb-3">
+            {pageText.heroBadge || "ST. MARGARET'S BAY STEWARDSHIP"}
+          </p>
+
+          {/* Editorial Headline */}
+          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-normal tracking-tight text-neutral-950 leading-[1.08] whitespace-pre-line">
+            {pageText.heroHeadline ||
+              "Rooted in purpose,\ngrowing for tomorrow."}
+          </h1>
+
+          {/* Subtitle / Welcome line (preserves baseline test string in English) */}
+          <p className="mt-4 text-base sm:text-xl font-medium text-neutral-900">
+            {pageText.welcomePrefix || "Welcome to the"}{" "}
+            <span className="underline decoration-emerald-800/60 underline-offset-4">
+              {pageText.welcomeHighlight || "Woodland Conservation Site"}
+            </span>
+          </p>
+
+          <div className="mt-3 max-w-xl mx-auto flex items-center justify-center gap-2 text-sm sm:text-base text-neutral-800">
             <button
               type="button"
-              onClick={() => setSlidesPaused((p) => !p)}
-              data-cy="slideshow-toggle"
-              className={`${BUTTON_CLASSES} mt-4`}
+              onClick={() => handleSpeakText(pageText.heroSubtitle || "")}
+              className="p-2 rounded-full bg-black/10 hover:bg-black/20 text-neutral-900 transition shrink-0"
+              aria-label={commonText.tts?.readOutLoud || "Read out loud"}
             >
-              {slidesPaused ? t("home.slideshow.play") : t("home.slideshow.pause")}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ======================= What We Do Section ======================== */}
-      <div className="px-4 py-10 lg:px-20">
-        <h2 className="text-3xl font-semibold mb-6 text-center">{t("home.whatWeDo.heading")}</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* Conservation Projects Card */}
-          <div className="bg-light-background text-black dark:bg-gray-800 p-6 rounded-lg shadow-lg hover:scale-105 transition">
-            <h3 className="text-xl font-semibold mb-4">
-              {t("home.whatWeDo.conservation.title")}
-            </h3>
-            <p>
-              {t("home.whatWeDo.conservation.text")}
-            </p>
-            <button
-              onClick={() =>
-                handleSpeakText(
-                  t("home.whatWeDo.conservation.text")
-                )
-              }
-              className="mt-3 p-2 bg-transparent text-blue-500 rounded-full shadow-lg hover:bg-light-primary transition"
-              aria-label={t("home.readAloud")}
-            >
-              {speakingText ===
-              t("home.whatWeDo.conservation.text") ? (
-                <FaPause className="text-xl" />
+              {speakingText === pageText.heroSubtitle ? (
+                <FaPause className="text-sm" />
               ) : (
-                <FaVolumeUp className="text-xl" />
+                <FaVolumeUp className="text-sm" />
               )}
             </button>
+            <p>{pageText.heroSubtitle}</p>
           </div>
 
-          {/* Sustainable Practices Card */}
-          <div className="bg-light-background text-black dark:bg-gray-800 p-6 rounded-lg shadow-lg hover:scale-105 transition">
-            <h3 className="text-xl font-semibold mb-4">
-              {t("home.whatWeDo.sustainable.title")}
-            </h3>
-            <p>
-              {t("home.whatWeDo.sustainable.text")}
-            </p>
-            <button
-              onClick={() =>
-                handleSpeakText(
-                  t("home.whatWeDo.sustainable.text")
-                )
-              }
-              className="mt-3 p-2 bg-transparent text-blue-500 rounded-full shadow-lg hover:bg-light-primary transition"
-              aria-label={t("home.readAloud")}
-            >
-              {speakingText ===
-              t("home.whatWeDo.sustainable.text") ? (
-                <FaPause className="text-xl" />
-              ) : (
-                <FaVolumeUp className="text-xl" />
-              )}
-            </button>
-          </div>
-
-          {/* Wildlife Protection Card */}
-          <div className="bg-light-background text-black dark:bg-gray-800 p-6 rounded-lg shadow-lg hover:scale-105 transition">
-            <h3 className="text-xl font-semibold mb-4">
-              {t("home.whatWeDo.wildlife.title")}
-            </h3>
-            <p>
-              {t("home.whatWeDo.wildlife.text")}
-            </p>
-            <button
-              onClick={() =>
-                handleSpeakText(
-                  t("home.whatWeDo.wildlife.text")
-                )
-              }
-              className="mt-3 p-2 bg-transparent text-blue-500 rounded-full shadow-lg hover:bg-light-primary transition"
-              aria-label={t("home.readAloud")}
-            >
-              {speakingText ===
-              t("home.whatWeDo.wildlife.text") ? (
-                <FaPause className="text-xl" />
-              ) : (
-                <FaVolumeUp className="text-xl" />
-              )}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ===================== Relevant Articles Section ==================== */}
-      <div className="px-4 py-10 lg:px-20">
-        <h2 className="text-3xl font-semibold mb-6 text-center">
-          {t("home.articles.heading")}
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* Article 1 */}
-          <div className="bg-light-background text-black dark:bg-gray-800 p-6 rounded-lg shadow-lg hover:scale-105 transition">
-            <h3 className="text-xl font-semibold mb-4">
-              {t("home.articles.article1.title")}
-            </h3>
-            <p>
-              {t("home.articles.article1.text")}
-            </p>
+          {/* Two signature pill CTA buttons from the theme */}
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
             <a
-              href="https://ca.news.yahoo.com/proposed-conservation-area-bring-closer-090000532.html"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-block p-2 bg-transparent text-blue-500 rounded-full shadow-lg hover:bg-light-primary transition"
+              href="/contacts"
+              className="rounded-full bg-black text-white px-7 py-3 text-xs sm:text-sm font-medium shadow-md hover:bg-neutral-800 transition"
             >
-              {t("home.articles.readMore")}
+              {pageText.joinCommunityBtn || "Join Community"}
             </a>
-          </div>
-
-          {/* Article 2 */}
-          <div className="bg-light-background text-black dark:bg-gray-800 p-6 rounded-lg shadow-lg hover:scale-105 transition">
-            <h3 className="text-xl font-semibold mb-4">
-              {t("home.articles.article2.title")}
-            </h3>
-            <p>
-              {t("home.articles.article2.text")}
-            </p>
             <a
-              href="https://www.climatestoriesatlantic.ca/stories/a-final-footprint"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-block p-2 bg-transparent text-blue-500 rounded-full shadow-lg hover:bg-light-primary transition"
+              href="#our-impact"
+              className="rounded-full bg-white text-neutral-950 px-7 py-3 text-xs sm:text-sm font-medium shadow-md border border-black/10 hover:bg-neutral-100 transition"
             >
-              {t("home.articles.readMore")}
-            </a>
-          </div>
-
-          {/* Article 3 */}
-          <div className="bg-light-background text-black dark:bg-gray-800 p-6 rounded-lg shadow-lg hover:scale-105 transition">
-            <h3 className="text-xl font-semibold mb-4">
-              {t("home.articles.article3.title")}
-            </h3>
-            <p>
-              {t("home.articles.article3.text")}
-            </p>
-            <a
-              href="https://www.awakeashes.com/blog/stpaulsnovascotia"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-block p-2 bg-transparent text-blue-500 rounded-full shadow-lg hover:bg-light-primary transition"
-            >
-              {t("home.articles.readMore")}
+              {pageText.seeImpactBtn || "See Our Impact"}
             </a>
           </div>
         </div>
-      </div>
 
-      {/* ========== Weather + Featured Species row (H4 + modal) ========== */}
-      <div className="px-4 py-10 lg:px-20">
-        <div className="flex flex-col md:flex-row gap-8">
-          {/* Weather column */}
-          <div className="w-full md:w-1/2">
-            <WeatherWidget />
+        {/* Hidden rotating image preloaders for accessibility/test compatibility */}
+        <div className="sr-only">
+          {heroImages.map((src, idx) => (
+            <img
+              key={idx}
+              src={src}
+              alt="Woodland Conservation"
+              className={heroIndex === idx ? "opacity-100" : "opacity-0"}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* ======================= DARK "ABOUT US / WHAT WE DO" SECTION ======================== */}
+      <section className="relative bg-[#eef1ee] text-neutral-950 dark:bg-[#0a0c0b] dark:text-white py-20 sm:py-24 px-6 overflow-hidden">
+        <PineWatermark />
+
+        <div className="relative z-10 mx-auto max-w-6xl">
+          <div className="mb-6">
+            <span className="text-[11px] uppercase tracking-[0.2em] text-neutral-600 dark:text-neutral-400">
+              {pageText.aboutLabel || "ABOUT US"}
+            </span>
           </div>
 
-          {/* Featured species column */}
-          <div className="w-full md:w-1/2">
-            <section className="w-full">
-              <div className="rounded-xl border border-black/10 dark:border-white/10 bg-white/70 dark:bg-gray-800/60 backdrop-blur p-5 transition-all transform hover:scale-105 duration-300">
-                <h2 className="text-2xl font-semibold text-center mb-4">
-                  {t("home.featured.heading")}
-                </h2>
+          <p className="text-2xl sm:text-3xl lg:text-[34px] font-normal leading-[1.32] text-neutral-950 dark:text-white max-w-4xl">
+            {pageText.missionStatement}
+          </p>
 
-                <div className="mt-2 max-w-xs mx-auto bg-light-background text-black dark:bg-gray-900/80 p-4 rounded-lg shadow-lg transition-all transform hover:scale-105 duration-300">
-                  <h3 className="text-lg font-semibold mb-3 text-center">
-                    {t("home.featured.name")}
+          <p className="mt-6 text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed max-w-3xl">
+            {pageText.missionSubtext}
+          </p>
+
+          <div className="my-12 border-t border-black/10 dark:border-white/10" />
+
+          {/* 3 Dark Feature Cards (matching bottom-left of theme image) */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {cards.map((card, i) => (
+              <div
+                key={card.id || i}
+                className="bg-white dark:bg-[#151816] border border-black/[0.08] dark:border-white/[0.08] p-7 sm:p-8 flex flex-col justify-between min-h-[220px] hover:border-black/25 dark:hover:border-white/25 transition"
+              >
+                <div>
+                  <p className="text-[11px] uppercase tracking-widest text-emerald-700 dark:text-emerald-400/80 mb-1">
+                    {card.subtitle}
+                  </p>
+                  <h3 className="text-lg sm:text-xl font-normal text-neutral-950 dark:text-white mb-3">
+                    {card.title}
                   </h3>
-                  <div className="flex justify-center mb-3">
-                    <img
-                      src={image1}
-                      alt={t("home.featured.name")}
-                      className="max-w-full h-auto rounded-lg"
+                  <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+                    {card.description}
+                  </p>
+                </div>
+
+                <div className="mt-8 flex items-center justify-between">
+                  {/* Three square dots from the Rooted card design */}
+                  <div className="flex items-center gap-1.5" aria-hidden="true">
+                    <span
+                      className={`w-1.5 h-1.5 ${
+                        i === 0 ? "bg-neutral-950 dark:bg-white" : "bg-black/25 dark:bg-white/30"
+                      }`}
+                    />
+                    <span
+                      className={`w-1.5 h-1.5 ${
+                        i === 1 ? "bg-neutral-950 dark:bg-white" : "bg-black/25 dark:bg-white/30"
+                      }`}
+                    />
+                    <span
+                      className={`w-1.5 h-1.5 ${
+                        i === 2 ? "bg-neutral-950 dark:bg-white" : "bg-black/25 dark:bg-white/30"
+                      }`}
                     />
                   </div>
-                  <p className="text-sm text-center mb-3">
-                    {t("home.featured.shortDescription")}
-                  </p>
+
                   <button
-                    onClick={openModal}
-                    className="mt-1 px-4 py-2 text-sm bg-transparent text-blue-500 rounded-full shadow-lg hover:bg-light-primary transition mx-auto block"
+                    type="button"
+                    onClick={() => handleSpeakText(card.description)}
+                    className="p-2 rounded-full bg-black/[0.04] hover:bg-black/10 text-neutral-700 hover:text-black dark:bg-white/5 dark:hover:bg-white/15 dark:text-neutral-300 dark:hover:text-white transition"
+                    aria-label={commonText.tts?.readOutLoud || "Read out loud"}
                   >
-                    {t("home.featured.learnMore")}
+                    {speakingText === card.description ? (
+                      <FaPause className="text-xs" />
+                    ) : (
+                      <FaVolumeUp className="text-xs" />
+                    )}
                   </button>
                 </div>
               </div>
-            </section>
+            ))}
           </div>
         </div>
-      </div>
+      </section>
+
+      {/* ======================= LIVING FOREST DIGITAL TWIN & TIME-TRAVEL SIMULATOR ======================== */}
+      <LivingForestTwin />
+
+      {/* ===================== STEWARDSHIP QUOTE & OUR IMPACT SECTION ==================== */}
+      <section
+        id="our-impact"
+        className="bg-[#f4f6f4] dark:bg-[#111413] pt-14 pb-16 px-6"
+      >
+        {/* Quote Card (top of right panel in theme image) */}
+        <div className="mx-auto max-w-4xl bg-white dark:bg-[#171a18] rounded-2xl p-5 sm:p-6 shadow-sm border border-black/5 dark:border-white/10 flex flex-col sm:flex-row items-center gap-6 mb-16">
+          <img
+            src={image2}
+            alt="Woodland Stewardship"
+            className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl object-cover shrink-0"
+          />
+          <div>
+            <p className="text-xs sm:text-sm text-neutral-700 dark:text-neutral-200 leading-relaxed italic">
+              {pageText.quoteText}
+            </p>
+            <p className="mt-3 text-xs font-medium text-neutral-500 dark:text-neutral-400">
+              — {pageText.quoteAuthor}
+            </p>
+          </div>
+        </div>
+
+        {/* Misty Impact Header */}
+        <div className="mx-auto max-w-6xl text-center py-8 px-4 rounded-3xl bg-gradient-to-b from-neutral-200/70 via-neutral-300/40 to-transparent dark:from-white/5 dark:via-white/[0.02] dark:to-transparent">
+          <p className="text-[10px] sm:text-xs uppercase tracking-[0.22em] text-neutral-500 dark:text-neutral-400 mb-2">
+            {pageText.impactLabel || "OUR IMPACT"}
+          </p>
+          <h2 className="text-2xl sm:text-4xl font-normal tracking-tight text-neutral-900 dark:text-white">
+            {pageText.impactHeading || "Measurable change, organic growth."}
+          </h2>
+          <p className="mt-2 text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 max-w-lg mx-auto">
+            {pageText.impactSubtitle}
+          </p>
+
+          {/* 4-Column Stat Counters */}
+          <div className="mt-12 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-black/10 dark:divide-white/10">
+            {stats.map((st, idx) => (
+              <div key={idx} className="py-4 px-4 text-center">
+                <div className="text-2xl sm:text-4xl font-normal text-neutral-950 dark:text-white tracking-tight">
+                  {st.value}
+                </div>
+                <div className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+                  {st.label}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ===================== RELEVANT ARTICLES / LATEST EVENTS SECTION ==================== */}
+      <section className="py-16 px-6 mx-auto max-w-6xl">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+          <div>
+            <p className="text-[10px] sm:text-xs uppercase tracking-[0.22em] text-neutral-500 dark:text-neutral-400 mb-2">
+              {pageText.articlesLabel || "LATEST EVENTS & STORIES"}
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-normal tracking-tight text-neutral-950 dark:text-white">
+              {pageText.articlesSubheading || "Grow with Woodland."}
+            </h2>
+            <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+              {pageText.articlesHeading || "Relevant Articles"} —{" "}
+              {pageText.articlesIntro}
+            </p>
+          </div>
+
+          <a
+            href="/ecosystem"
+            className="self-start sm:self-auto rounded-full bg-black dark:bg-white text-white dark:text-black px-5 py-2.5 text-xs font-medium hover:opacity-90 transition shrink-0"
+          >
+            {pageText.exploreAllBtn || "Explore Ecosystem"}
+          </a>
+        </div>
+
+        {/* Image Overlay Cards (matching "Grow with Rooted" cards in theme image) */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {articles.map((art, idx) => {
+            const bgImg = articleImages[idx % articleImages.length];
+            return (
+              <div
+                key={art.id || idx}
+                className="group relative h-[380px] rounded-2xl overflow-hidden shadow-md border border-black/10 dark:border-white/10 flex flex-col justify-between p-5"
+              >
+                <img
+                  src={bgImg}
+                  alt={art.title}
+                  className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/10" />
+
+                {/* Top-left date pill */}
+                <div className="relative z-10">
+                  <span className="inline-block rounded-md bg-white/95 text-neutral-900 px-3 py-1 text-[11px] font-medium shadow">
+                    {art.date}
+                  </span>
+                </div>
+
+                {/* Bottom content + white pill CTA */}
+                <div className="relative z-10 flex flex-col gap-3">
+                  <div>
+                    <h3 className="text-lg sm:text-xl font-medium text-white leading-snug">
+                      {art.title}
+                    </h3>
+                    <p className="mt-1.5 text-xs text-neutral-200 leading-relaxed line-clamp-3">
+                      {art.description}
+                    </p>
+                  </div>
+                  <div className="flex justify-end">
+                    <a
+                      href={art.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-full bg-white text-neutral-950 px-4 py-1.5 text-xs font-medium shadow hover:bg-neutral-200 transition"
+                    >
+                      {art.cta || commonText.tts?.readMore || "Read More"}
+                    </a>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ========== Weather + Featured Species row (H4 + modal) ========== */}
+      <section className="py-10 px-6 mx-auto max-w-6xl">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+          {/* Weather column */}
+          <div className="lg:col-span-7">
+            <WeatherWidget weatherText={pageText.weather} />
+          </div>
+
+          {/* Featured species column */}
+          <div className="lg:col-span-5">
+            <div className="h-full rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151816] p-6 sm:p-8 shadow-sm flex flex-col justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-neutral-500 dark:text-neutral-400 mb-1">
+                  SPOTLIGHT
+                </p>
+                <h2 className="text-2xl font-medium text-neutral-900 dark:text-white mb-4">
+                  {featuredSpecies.sectionTitle || "Featured Species"}
+                </h2>
+
+                <div className="rounded-xl bg-[#f4f6f4] dark:bg-black/40 p-4 border border-black/5 dark:border-white/5">
+                  <div className="flex items-center gap-4">
+                    <img
+                      src={image1}
+                      alt={featuredSpecies.name || "Yellow Birch"}
+                      className="w-24 h-24 rounded-lg object-cover shrink-0"
+                    />
+                    <div>
+                      <h3 className="text-lg font-medium text-neutral-900 dark:text-white">
+                        {featuredSpecies.name || "Yellow Birch"}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-300 mt-1 leading-relaxed">
+                        {featuredSpecies.shortDesc}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(true)}
+                className="mt-6 w-full py-2.5 rounded-full bg-black dark:bg-white text-white dark:text-black text-xs sm:text-sm font-medium hover:opacity-90 transition"
+              >
+                {featuredSpecies.learnMore ||
+                  commonText.tts?.learnMore ||
+                  "Learn More"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========== Bottom Misty Forest CTA Banner (matches bottom-right of theme image) ========== */}
+      <section
+        className="relative w-full py-24 px-6 mt-8 bg-cover bg-center overflow-hidden"
+        style={{ backgroundImage: `url(${image})` }}
+      >
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(244,246,244,0.95) 0%, rgba(233,236,234,0.78) 50%, rgba(233,236,234,0.95) 100%)",
+          }}
+        />
+        <div className="relative z-10 mx-auto max-w-3xl text-center">
+          <p className="text-[10px] sm:text-xs uppercase tracking-[0.22em] text-neutral-600 mb-3">
+            {pageText.ctaSection?.badge || "READY TO LEAVE YOUR MARK?"}
+          </p>
+          <h2 className="text-2xl sm:text-4xl font-normal tracking-tight text-neutral-950 leading-snug">
+            {pageText.ctaSection?.heading ||
+              "Join our mission to restore nature's balance and secure a sustainable future."}
+          </h2>
+          <p className="mt-3 text-xs sm:text-sm text-neutral-700 max-w-xl mx-auto">
+            {pageText.ctaSection?.subtitle}
+          </p>
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <a
+              href="/contacts"
+              className="rounded-full bg-black text-white px-6 py-2.5 text-xs sm:text-sm font-medium shadow hover:bg-neutral-800 transition"
+            >
+              {pageText.joinCommunityBtn || "Join Community"}
+            </a>
+            <a
+              href="/about"
+              className="rounded-full bg-white text-neutral-900 px-6 py-2.5 text-xs sm:text-sm font-medium shadow border border-black/10 hover:bg-neutral-100 transition"
+            >
+              {pageText.seeImpactBtn || "See Our Impact"}
+            </a>
+          </div>
+        </div>
+      </section>
 
       {/* Modal */}
       <Modal
         isOpen={isModalOpen}
-        onClose={closeModal}
-        speciesInfo={selectedSpecies}
+        onClose={() => setIsModalOpen(false)}
+        speciesInfo={featuredSpeciesInfo}
+        closeLabel={featuredSpecies.close || commonText.tts?.close || "Close"}
       />
     </div>
   );

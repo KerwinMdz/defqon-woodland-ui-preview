@@ -1,92 +1,117 @@
 /* @author Rakhuzuwo
-/ Added functianilty to the button by allow for dark mode,
-/line spacing, and font size inscrease
+/ Added functionality to the button by allowing for dark mode,
+/ line spacing, and font size increase
 */
 import React, { useEffect, useState } from "react";
-import { useText } from "../i18n/useText";
+import { usePageText } from "../context/LanguageContext";
 
 const AccessibilityTab = () => {
-  const t = useText();
+  const { commonText } = usePageText("common");
+  const acc = commonText.accessibility || {};
+
   // Load saved settings from localStorage or fallback to defaults
-  const [textSize, setTextSize] = useState(localStorage.getItem("textSize") || "medium");
-  const [contrast, setContrast] = useState(localStorage.getItem("contrast") || "default");
-  const [lineSpace, setLineSpace] = useState(localStorage.getItem("lineSpace") || "default");
+  const [textSize, setTextSize] = useState(
+    localStorage.getItem("textSize") || "medium"
+  );
+  const [contrast, setContrast] = useState(
+    localStorage.getItem("contrast") || "default"
+  );
+  const [lineSpace, setLineSpace] = useState(
+    localStorage.getItem("lineSpace") || "default"
+  );
 
   useEffect(() => {
     const html = document.documentElement;
 
-    //  Apply TEXT SIZE classes
-    html.classList.remove("text-small", "text-medium", "text-large", "text-massive");
+    // Apply TEXT SIZE classes
+    html.classList.remove(
+      "text-small",
+      "text-medium",
+      "text-large",
+      "text-massive"
+    );
     html.classList.add(`text-${textSize}`);
 
-    // ⚡ Apply CONTRAST classes
-    html.classList.remove("contrast-default", "contrast-dark", "contrast-greyscale", "contrast-inverted");
+    // Apply CONTRAST classes
+    html.classList.remove(
+      "contrast-default",
+      "contrast-dark",
+      "contrast-greyscale",
+      "contrast-inverted"
+    );
     html.classList.add(`contrast-${contrast}`);
 
-    // ⚡ Sync with Tailwind's built-in dark mode toggle
+    // Sync with Tailwind's built-in dark mode toggle
     if (contrast === "dark") {
       html.classList.add("dark");
-    } else {
+    } else if (localStorage.getItem("theme") !== "dark") {
       html.classList.remove("dark");
     }
 
-    // ⚡ Apply LINE SPACING classes
-    html.classList.remove("linespace-default", "linespace-2", "linespace-3", "linespace-4");
+    // Apply LINE SPACING classes
+    html.classList.remove(
+      "linespace-default",
+      "linespace-2",
+      "linespace-3",
+      "linespace-4"
+    );
     html.classList.add(`linespace-${lineSpace}`);
 
-    // 💾 Save user preferences so they persist on reload
+    // Save user preferences so they persist on reload
     localStorage.setItem("textSize", textSize);
     localStorage.setItem("contrast", contrast);
     localStorage.setItem("lineSpace", lineSpace);
-  }, [textSize, contrast, lineSpace]); // Re-run effect whenever these change
+  }, [textSize, contrast, lineSpace]);
 
   return (
-    <div id="accessibility-panel" className="fixed bottom-20 right-4 p-4 bg-white dark:bg-gray-800 text-black dark:text-white shadow-lg rounded-lg z-50 w-64">
-      <h3 className="font-bold mb-2">{t("common.accessibility.title")}</h3>
+    <div className="fixed bottom-20 right-4 p-5 bg-white text-neutral-950 border border-black/10 dark:bg-[#121413] dark:text-white dark:border-white/15 shadow-2xl rounded-2xl z-50 w-72">
+      <h3 className="font-semibold text-base mb-3 tracking-wide">
+        {acc.settingsTitle || "Accessibility Settings"}
+      </h3>
 
-      {/* =======================
-          TEXT SIZE SELECTOR
-         ======================= */}
-      <label className="block mb-1">{t("common.accessibility.textSize")}</label>
+      {/* TEXT SIZE SELECTOR */}
+      <label className="block text-xs text-neutral-600 dark:text-neutral-300 mb-1">
+        {acc.textSize || "Text Size:"}
+      </label>
       <select
         value={textSize}
         onChange={(e) => setTextSize(e.target.value)}
-        className="mb-2 border rounded p-1 w-full bg-white dark:bg-gray-700 text-black dark:text-white"
+        className="mb-3 border border-black/15 dark:border-white/20 rounded-lg px-3 py-1.5 w-full bg-[#f4f6f4] text-neutral-950 dark:bg-neutral-900 dark:text-white text-sm"
       >
-        <option value="small">{t("common.accessibility.sizeSmall")}</option>
-        <option value="medium">{t("common.accessibility.sizeMedium")}</option>
-        <option value="large">{t("common.accessibility.sizeLarge")}</option>
-        <option value="massive">{t("common.accessibility.sizeMassive")}</option>
+        <option value="small">{acc.small || "Small"}</option>
+        <option value="medium">{acc.medium || "Medium"}</option>
+        <option value="large">{acc.large || "Large"}</option>
+        <option value="massive">{acc.massive || "Massive"}</option>
       </select>
 
-      {/* =======================
-          CONTRAST SELECTOR
-         ======================= */}
-      <label className="block mb-1">{t("common.accessibility.contrast")}</label>
+      {/* CONTRAST SELECTOR */}
+      <label className="block text-xs text-neutral-600 dark:text-neutral-300 mb-1">
+        {acc.contrast || "Contrast:"}
+      </label>
       <select
         value={contrast}
         onChange={(e) => setContrast(e.target.value)}
-        className="mb-2 border rounded p-1 w-full bg-white dark:bg-gray-700 text-black dark:text-white"
+        className="mb-3 border border-black/15 dark:border-white/20 rounded-lg px-3 py-1.5 w-full bg-[#f4f6f4] text-neutral-950 dark:bg-neutral-900 dark:text-white text-sm"
       >
-        <option value="default">{t("common.accessibility.contrastDefault")}</option>
-        <option value="dark">{t("common.accessibility.contrastDark")}</option>
-        <option value="greyscale">{t("common.accessibility.contrastGreyscale")}</option>
-        <option value="inverted">{t("common.accessibility.contrastInverted")}</option>
+        <option value="default">{acc.default || "Default"}</option>
+        <option value="dark">{acc.darkMode || "Dark Mode"}</option>
+        <option value="greyscale">{acc.greyscale || "Grey Scale Mode"}</option>
+        <option value="inverted">{acc.inverted || "Inverted"}</option>
       </select>
 
-      {/* =======================
-          LINE SPACING SELECTOR
-         ======================= */}
-      <label className="block mb-1">{t("common.accessibility.lineSpacing")}</label>
+      {/* LINE SPACING SELECTOR */}
+      <label className="block text-xs text-neutral-600 dark:text-neutral-300 mb-1">
+        {acc.lineSpacing || "Line Spacing:"}
+      </label>
       <select
         value={lineSpace}
         onChange={(e) => setLineSpace(e.target.value)}
-        className="mb-2 border rounded p-1 w-full bg-white dark:bg-gray-700 text-black dark:text-white"
+        className="border border-black/15 dark:border-white/20 rounded-lg px-3 py-1.5 w-full bg-[#f4f6f4] text-neutral-950 dark:bg-neutral-900 dark:text-white text-sm"
       >
-        <option value="default">{t("common.accessibility.spacingDefault")}</option>
-        <option value="2">{t("common.accessibility.spacing2")}</option>
-        <option value="3">{t("common.accessibility.spacing3")}</option>
-        <option value="4">{t("common.accessibility.spacing4")}</option>
+        <option value="default">{acc.default || "Default"}</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
       </select>
     </div>
   );
